@@ -39,7 +39,7 @@ export const usePageSeo = (seo: MaybeRefOrGetter<PageSeo>) => {
     ogImage: image,
     ogImageWidth: 1200,
     ogImageHeight: 630,
-    ogImageAlt: () => page.value.imageAlt ?? "FEZfm: earthquake and fault-zone monitor",
+    ogImageAlt: () => page.value.imageAlt ?? "FEZfm: Fault Monitoring",
     twitterCard: "summary_large_image",
     twitterTitle: () => page.value.title,
     twitterDescription: () => page.value.description,

@@ -22,7 +22,7 @@ export const website = (site: string) => ({
   name: "FEZfm",
   url: `${site}/`,
   inLanguage: "en",
-  description: "Earthquake and fault-zone monitor: USGS, EMSC and ISC reports for Iran and worldwide, merged every 30 minutes.",
+  description: "Fault and geohazard monitoring: USGS, EMSC and ISC earthquake reports from all over the world, merged every 30 minutes with focal mechanisms and monitored fault zones.",
   publisher: org,
   about: { "@id": APP_ID },
 });
@@ -42,9 +42,12 @@ export const SOURCES = {
   irsc: catalog("IRSC bulletin", "http://irsc.ut.ac.ir/", "Iranian Seismological Center, Institute of Geophysics, University of Tehran", "IRSC"),
 };
 
-/** Every event in the Iran box is kept; elsewhere M2.5 and above (collector/fezfm/model.py). */
+/**
+ * Every event inside the IRSC region box (lat 24-41, lon 42-64) is kept; elsewhere M2.5 and above
+ * (collector/fezfm/model.py). Shown as a plain box, not as a country name.
+ */
 export const spatialCoverage = [
-  { "@type": "Place", name: "Iran and adjacent areas", geo: { "@type": "GeoShape", box: "24 42 41 64" } },
+  { "@type": "Place", name: "Region box, 24-41 N and 42-64 E", geo: { "@type": "GeoShape", box: "24 42 41 64" } },
   { "@type": "Place", name: "Worldwide" },
 ];
 
@@ -70,7 +73,7 @@ export const datasetBase = (sources: (keyof typeof SOURCES)[] = ["usgs", "emsc",
   publisher: org,
   isAccessibleForFree: true,
   inLanguage: "en",
-  keywords: ["earthquakes", "seismology", "Iran", "USGS", "EMSC", "ISC"],
+  keywords: ["earthquakes", "seismology", "fault zones", "fault monitoring", "focal mechanisms", "USGS", "EMSC", "ISC"],
   isBasedOn: sources.map((s) => SOURCES[s]),
   spatialCoverage,
   creditText: "USGS, EMSC, ISC, IRSC (University of Tehran) for earlier events, and FEZfm",

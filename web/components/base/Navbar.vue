@@ -1,9 +1,9 @@
 <template>
   <nav class="glass fixed inset-x-0 top-0 z-40 border-x-0 border-t-0" aria-label="Main">
     <div class="mx-auto flex h-16 max-w-7xl items-center justify-between gap-4 px-gutter">
-      <NuxtLink to="/" class="flex shrink-0 items-center gap-3" aria-label="FEZfm earthquake monitor">
+      <NuxtLink to="/" class="flex shrink-0 items-center gap-3" aria-label="FEZfm fault monitoring">
         <BaseLogo variant="horizontal" lettering="fezfm" class="h-[22px] w-auto" />
-        <span class="hidden border-l border-glass-strong pl-3 text-sm text-fez-400 lg:inline">Earthquake monitor</span>
+        <span class="hidden border-l border-glass-strong pl-3 text-sm text-fez-400 lg:inline">Fault Monitoring</span>
       </NuxtLink>
 
       <ul class="hidden items-center gap-7 text-sm text-fez-400 md:flex">
