@@ -1,7 +1,7 @@
 {
  "type": "FeatureCollection",
  "name": "fezfm_fault_zones",
- "description": "Faultiuo's 21 monitored fault zones. Traces are approximate (approximate=true) until replaced from Faultiuo's KML with `fezfm import-kml`. width_km is the half-width of the monitoring buffer.",
+ "description": "The 21 Faultiuo zones (approximate=true until replaced from Faultiuo's KML with `fezfm import-kml`) plus regional zones from GEM Global Active Faults and EDSF13. width_km is the half-width of the monitoring buffer; region groups the zone index.",
  "features": [
   {
    "type": "Feature",
@@ -9,7 +9,8 @@
     "name": "AVAJ",
     "width_km": 20,
     "approximate": true,
-    "source": "FEZfm approximate trace"
+    "source": "FEZfm approximate trace",
+    "region": "Middle East"
    },
    "geometry": {
     "type": "LineString",
@@ -35,7 +36,8 @@
     "name": "BAM-RAVAR",
     "width_km": 20,
     "approximate": true,
-    "source": "FEZfm approximate trace"
+    "source": "FEZfm approximate trace",
+    "region": "Middle East"
    },
    "geometry": {
     "type": "LineString",
@@ -69,7 +71,8 @@
     "name": "DAMAVAND",
     "width_km": 20,
     "approximate": true,
-    "source": "FEZfm approximate trace"
+    "source": "FEZfm approximate trace",
+    "region": "Middle East"
    },
    "geometry": {
     "type": "LineString",
@@ -99,7 +102,8 @@
     "name": "DEHSHIR",
     "width_km": 20,
     "approximate": true,
-    "source": "FEZfm approximate trace"
+    "source": "FEZfm approximate trace",
+    "region": "Middle East"
    },
    "geometry": {
     "type": "LineString",
@@ -125,7 +129,8 @@
     "name": "IPAK",
     "width_km": 20,
     "approximate": true,
-    "source": "FEZfm approximate trace"
+    "source": "FEZfm approximate trace",
+    "region": "Middle East"
    },
    "geometry": {
     "type": "LineString",
@@ -151,7 +156,8 @@
     "name": "KAZEROON",
     "width_km": 20,
     "approximate": true,
-    "source": "FEZfm approximate trace"
+    "source": "FEZfm approximate trace",
+    "region": "Middle East"
    },
    "geometry": {
     "type": "LineString",
@@ -177,7 +183,8 @@
     "name": "KERMAN",
     "width_km": 20,
     "approximate": true,
-    "source": "FEZfm approximate trace"
+    "source": "FEZfm approximate trace",
+    "region": "Middle East"
    },
    "geometry": {
     "type": "LineString",
@@ -203,7 +210,8 @@
     "name": "KOPEDAGH",
     "width_km": 40,
     "approximate": true,
-    "source": "FEZfm approximate trace"
+    "source": "FEZfm approximate trace",
+    "region": "Middle East"
    },
    "geometry": {
     "type": "LineString",
@@ -241,7 +249,8 @@
     "name": "KUHBANAN",
     "width_km": 20,
     "approximate": true,
-    "source": "FEZfm approximate trace"
+    "source": "FEZfm approximate trace",
+    "region": "Middle East"
    },
    "geometry": {
     "type": "LineString",
@@ -267,7 +276,8 @@
     "name": "NE-LUT",
     "width_km": 20,
     "approximate": true,
-    "source": "FEZfm approximate trace"
+    "source": "FEZfm approximate trace",
+    "region": "Middle East"
    },
    "geometry": {
     "type": "LineString",
@@ -293,7 +303,8 @@
     "name": "NEYSHABUR",
     "width_km": 20,
     "approximate": true,
-    "source": "FEZfm approximate trace"
+    "source": "FEZfm approximate trace",
+    "region": "Middle East"
    },
    "geometry": {
     "type": "LineString",
@@ -319,7 +330,8 @@
     "name": "QOM",
     "width_km": 20,
     "approximate": true,
-    "source": "FEZfm approximate trace"
+    "source": "FEZfm approximate trace",
+    "region": "Middle East"
    },
    "geometry": {
     "type": "LineString",
@@ -345,7 +357,8 @@
     "name": "SEMNAN",
     "width_km": 20,
     "approximate": true,
-    "source": "FEZfm approximate trace"
+    "source": "FEZfm approximate trace",
+    "region": "Middle East"
    },
    "geometry": {
     "type": "LineString",
@@ -375,7 +388,8 @@
     "name": "SEIMARE",
     "width_km": 50,
     "approximate": true,
-    "source": "FEZfm approximate trace"
+    "source": "FEZfm approximate trace",
+    "region": "Middle East"
    },
    "geometry": {
     "type": "LineString",
@@ -401,7 +415,8 @@
     "name": "SHAHRUD",
     "width_km": 20,
     "approximate": true,
-    "source": "FEZfm approximate trace"
+    "source": "FEZfm approximate trace",
+    "region": "Middle East"
    },
    "geometry": {
     "type": "LineString",
@@ -427,7 +442,8 @@
     "name": "SABZVAR",
     "width_km": 20,
     "approximate": true,
-    "source": "FEZfm approximate trace"
+    "source": "FEZfm approximate trace",
+    "region": "Middle East"
    },
    "geometry": {
     "type": "LineString",
@@ -457,7 +473,8 @@
     "name": "TEHRAN",
     "width_km": 20,
     "approximate": true,
-    "source": "FEZfm approximate trace"
+    "source": "FEZfm approximate trace",
+    "region": "Middle East"
    },
    "geometry": {
     "type": "LineString",
@@ -483,7 +500,8 @@
     "name": "TURKMANCHAY",
     "width_km": 20,
     "approximate": true,
-    "source": "FEZfm approximate trace"
+    "source": "FEZfm approximate trace",
+    "region": "Middle East"
    },
    "geometry": {
     "type": "LineString",
@@ -509,7 +527,8 @@
     "name": "VAN-TABRIZ",
     "width_km": 20,
     "approximate": true,
-    "source": "FEZfm approximate trace"
+    "source": "FEZfm approximate trace",
+    "region": "Middle East"
    },
    "geometry": {
     "type": "LineString",
@@ -543,7 +562,8 @@
     "name": "WEST-LUT",
     "width_km": 20,
     "approximate": true,
-    "source": "FEZfm approximate trace"
+    "source": "FEZfm approximate trace",
+    "region": "Middle East"
    },
    "geometry": {
     "type": "LineString",
@@ -569,7 +589,8 @@
     "name": "ZAGROS",
     "width_km": 50,
     "approximate": true,
-    "source": "FEZfm approximate trace"
+    "source": "FEZfm approximate trace",
+    "region": "Middle East"
    },
    "geometry": {
     "type": "LineString",
@@ -605,6 +626,1626 @@
      [
       56.4,
       28.0
+     ]
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "name": "HAIYUAN",
+    "width_km": 30,
+    "approximate": false,
+    "source": "GEM GAF-DB (HimaTibetMap)",
+    "region": "East Asia"
+   },
+   "geometry": {
+    "type": "LineString",
+    "coordinates": [
+     [
+      97.5224,
+      38.6093
+     ],
+     [
+      97.6583,
+      38.4988
+     ],
+     [
+      97.8282,
+      38.3969
+     ],
+     [
+      98.1085,
+      38.3035
+     ],
+     [
+      98.4398,
+      38.2355
+     ],
+     [
+      99.4761,
+      38.21
+     ],
+     [
+      99.7309,
+      38.1506
+     ],
+     [
+      100.7587,
+      37.8448
+     ],
+     [
+      100.9796,
+      37.8023
+     ],
+     [
+      101.3448,
+      37.8023
+     ],
+     [
+      101.4722,
+      37.7429
+     ],
+     [
+      101.8035,
+      37.5135
+     ],
+     [
+      102.0668,
+      37.3776
+     ],
+     [
+      102.2792,
+      37.3012
+     ],
+     [
+      102.5764,
+      37.2502
+     ],
+     [
+      103.2475,
+      37.1738
+     ],
+     [
+      104.0969,
+      37.0379
+     ],
+     [
+      104.6405,
+      36.9189
+     ],
+     [
+      105.0058,
+      36.817
+     ],
+     [
+      105.422,
+      36.6471
+     ],
+     [
+      105.7872,
+      36.4433
+     ],
+     [
+      105.9656,
+      36.2904
+     ],
+     [
+      106.0845,
+      36.163
+     ],
+     [
+      106.178,
+      36.061
+     ],
+     [
+      106.1864,
+      36.0101
+     ]
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "name": "LONGMENSHAN",
+    "width_km": 40,
+    "approximate": false,
+    "source": "GEM GAF-DB (HimaTibetMap)",
+    "region": "East Asia"
+   },
+   "geometry": {
+    "type": "LineString",
+    "coordinates": [
+     [
+      103.5376,
+      29.4498
+     ],
+     [
+      103.7015,
+      29.5864
+     ],
+     [
+      104.0384,
+      29.8231
+     ],
+     [
+      104.093,
+      29.9232
+     ],
+     [
+      104.1385,
+      30.0553
+     ],
+     [
+      104.134,
+      30.1509
+     ],
+     [
+      104.1977,
+      30.2738
+     ],
+     [
+      104.4617,
+      30.6107
+     ],
+     [
+      104.612,
+      30.9475
+     ],
+     [
+      104.6484,
+      31.1069
+     ],
+     [
+      104.6256,
+      31.1934
+     ],
+     [
+      104.4799,
+      31.3072
+     ]
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "name": "XIANSHUIHE",
+    "width_km": 30,
+    "approximate": false,
+    "source": "GEM GAF-DB (HimaTibetMap)",
+    "region": "East Asia"
+   },
+   "geometry": {
+    "type": "LineString",
+    "coordinates": [
+     [
+      96.806,
+      34.4503
+     ],
+     [
+      97.0993,
+      34.0622
+     ],
+     [
+      97.5229,
+      33.7867
+     ],
+     [
+      97.8961,
+      33.606
+     ],
+     [
+      98.3256,
+      33.3365
+     ],
+     [
+      98.6426,
+      33.1114
+     ],
+     [
+      98.9263,
+      32.8485
+     ],
+     [
+      99.1821,
+      32.6553
+     ],
+     [
+      99.3282,
+      32.4988
+     ],
+     [
+      99.7654,
+      32.196
+     ],
+     [
+      99.7285,
+      32.0571
+     ],
+     [
+      100.441,
+      31.552
+     ],
+     [
+      101.0904,
+      31.0109
+     ],
+     [
+      101.5775,
+      30.5148
+     ],
+     [
+      101.9202,
+      30.2442
+     ],
+     [
+      102.0916,
+      29.9826
+     ],
+     [
+      102.2088,
+      29.6579
+     ],
+     [
+      102.263,
+      29.1709
+     ],
+     [
+      102.2269,
+      28.296
+     ],
+     [
+      102.2449,
+      27.845
+     ]
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "name": "KUNLUN",
+    "width_km": 30,
+    "approximate": false,
+    "source": "GEM GAF-DB (HimaTibetMap)",
+    "region": "East Asia"
+   },
+   "geometry": {
+    "type": "LineString",
+    "coordinates": [
+     [
+      90.4862,
+      36.2108
+     ],
+     [
+      91.5607,
+      35.9739
+     ],
+     [
+      91.8753,
+      35.9248
+     ],
+     [
+      92.6966,
+      35.8554
+     ],
+     [
+      93.5296,
+      35.7427
+     ],
+     [
+      94.2145,
+      35.7339
+     ],
+     [
+      95.2542,
+      35.7818
+     ],
+     [
+      96.0387,
+      35.7532
+     ],
+     [
+      96.913,
+      35.6021
+     ],
+     [
+      97.5952,
+      35.5408
+     ],
+     [
+      98.3768,
+      35.3388
+     ],
+     [
+      99.1765,
+      35.0505
+     ],
+     [
+      99.4462,
+      34.8871
+     ],
+     [
+      99.6872,
+      34.6624
+     ],
+     [
+      100.1898,
+      34.4744
+     ],
+     [
+      100.7915,
+      34.3202
+     ],
+     [
+      101.3184,
+      34.2499
+     ],
+     [
+      101.6852,
+      34.1026
+     ],
+     [
+      102.1305,
+      33.9514
+     ],
+     [
+      102.6903,
+      33.8289
+     ]
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "name": "ALTYN-TAGH",
+    "width_km": 30,
+    "approximate": false,
+    "source": "GEM GAF-DB (HimaTibetMap)",
+    "region": "East Asia"
+   },
+   "geometry": {
+    "type": "LineString",
+    "coordinates": [
+     [
+      82.9842,
+      36.2376
+     ],
+     [
+      83.4311,
+      36.4722
+     ],
+     [
+      83.6545,
+      36.651
+     ],
+     [
+      83.8668,
+      36.7403
+     ],
+     [
+      84.4645,
+      36.9247
+     ],
+     [
+      84.6321,
+      37.0141
+     ],
+     [
+      85.2577,
+      37.2151
+     ],
+     [
+      86.4251,
+      37.6732
+     ],
+     [
+      87.2275,
+      37.8471
+     ],
+     [
+      87.3472,
+      37.8471
+     ],
+     [
+      88.3239,
+      38.1416
+     ],
+     [
+      88.5585,
+      38.199
+     ],
+     [
+      89.1175,
+      38.2541
+     ],
+     [
+      89.2946,
+      38.2541
+     ],
+     [
+      89.6777,
+      38.3259
+     ],
+     [
+      89.8931,
+      38.3906
+     ],
+     [
+      90.257,
+      38.551
+     ],
+     [
+      90.5957,
+      38.5845
+     ],
+     [
+      92.3708,
+      39.0971
+     ],
+     [
+      92.635,
+      39.1591
+     ],
+     [
+      93.0947,
+      39.2307
+     ],
+     [
+      93.4702,
+      39.2404
+     ],
+     [
+      93.7083,
+      39.2142
+     ],
+     [
+      93.8313,
+      39.2171
+     ],
+     [
+      93.9987,
+      39.2462
+     ],
+     [
+      94.2821,
+      39.3398
+     ],
+     [
+      94.452,
+      39.3656
+     ],
+     [
+      94.7104,
+      39.3656
+     ],
+     [
+      94.8322,
+      39.4099
+     ],
+     [
+      94.1861,
+      39.4062
+     ],
+     [
+      94.5775,
+      39.4801
+     ],
+     [
+      95.3934,
+      39.7053
+     ],
+     [
+      95.8365,
+      39.805
+     ],
+     [
+      96.3608,
+      39.9564
+     ],
+     [
+      97.162,
+      40.0819
+     ]
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "name": "SAN-ANDREAS",
+    "width_km": 30,
+    "approximate": false,
+    "source": "GEM GAF-DB (UCERF3)",
+    "region": "America"
+   },
+   "geometry": {
+    "type": "LineString",
+    "coordinates": [
+     [
+      -115.7119,
+      33.3501
+     ],
+     [
+      -116.2463,
+      33.7882
+     ],
+     [
+      -116.5623,
+      34.0027
+     ],
+     [
+      -116.7511,
+      34.0632
+     ],
+     [
+      -116.9394,
+      34.0845
+     ],
+     [
+      -117.2702,
+      34.1717
+     ],
+     [
+      -117.222,
+      34.15
+     ],
+     [
+      -117.549,
+      34.3163
+     ],
+     [
+      -118.5089,
+      34.6985
+     ],
+     [
+      -118.8901,
+      34.8076
+     ],
+     [
+      -119.21,
+      34.8639
+     ],
+     [
+      -119.3629,
+      34.9157
+     ],
+     [
+      -119.7068,
+      35.1607
+     ],
+     [
+      -120.3,
+      35.752
+     ],
+     [
+      -121.1657,
+      36.5741
+     ],
+     [
+      -121.307,
+      36.6934
+     ],
+     [
+      -121.6647,
+      36.9334
+     ],
+     [
+      -121.7641,
+      37.0235
+     ],
+     [
+      -122.002,
+      37.1751
+     ],
+     [
+      -122.1658,
+      37.3166
+     ],
+     [
+      -122.356,
+      37.5149
+     ],
+     [
+      -122.5453,
+      37.7231
+     ],
+     [
+      -122.6651,
+      37.8965
+     ],
+     [
+      -123.0799,
+      38.3673
+     ],
+     [
+      -123.5901,
+      38.8796
+     ],
+     [
+      -123.7955,
+      39.1478
+     ],
+     [
+      -123.9059,
+      39.3978
+     ],
+     [
+      -124.0403,
+      39.9245
+     ],
+     [
+      -124.0861,
+      40.011
+     ],
+     [
+      -124.1541,
+      40.0872
+     ],
+     [
+      -124.3434,
+      40.2067
+     ]
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "name": "DENALI",
+    "width_km": 30,
+    "approximate": false,
+    "source": "GEM GAF-DB (GEM Faulted Earth)",
+    "region": "America"
+   },
+   "geometry": {
+    "type": "LineString",
+    "coordinates": [
+     [
+      -152.2748,
+      62.7788
+     ],
+     [
+      -152.1244,
+      62.8005
+     ],
+     [
+      -151.5506,
+      63.0002
+     ],
+     [
+      -150.9243,
+      63.1954
+     ],
+     [
+      -149.9979,
+      63.3285
+     ],
+     [
+      -148.8435,
+      63.4505
+     ],
+     [
+      -147.1619,
+      63.5322
+     ],
+     [
+      -147.0226,
+      63.5255
+     ],
+     [
+      -146.3382,
+      63.4811
+     ],
+     [
+      -146.0274,
+      63.4443
+     ],
+     [
+      -145.477,
+      63.3248
+     ],
+     [
+      -144.931,
+      63.2311
+     ],
+     [
+      -143.3846,
+      62.8486
+     ],
+     [
+      -141.7744,
+      62.3497
+     ],
+     [
+      -141.4317,
+      62.2778
+     ],
+     [
+      -141.0759,
+      62.1756
+     ],
+     [
+      -140.8106,
+      62.0925
+     ],
+     [
+      -140.3337,
+      61.9024
+     ],
+     [
+      -139.7906,
+      61.6413
+     ],
+     [
+      -139.3493,
+      61.4655
+     ],
+     [
+      -138.5096,
+      61.0848
+     ],
+     [
+      -137.9823,
+      60.8073
+     ],
+     [
+      -137.9121,
+      60.7652
+     ],
+     [
+      -137.7191,
+      60.5704
+     ],
+     [
+      -137.3944,
+      60.3932
+     ],
+     [
+      -136.8294,
+      59.9869
+     ],
+     [
+      -136.2211,
+      59.6073
+     ]
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "name": "FAIRWEATHER",
+    "width_km": 30,
+    "approximate": false,
+    "source": "GEM GAF-DB (GEM Faulted Earth)",
+    "region": "America"
+   },
+   "geometry": {
+    "type": "LineString",
+    "coordinates": [
+     [
+      -134.07,
+      54.6048
+     ],
+     [
+      -134.6689,
+      55.2815
+     ],
+     [
+      -135.2492,
+      55.9
+     ],
+     [
+      -135.5136,
+      56.2758
+     ],
+     [
+      -135.8994,
+      56.7821
+     ],
+     [
+      -136.2993,
+      57.2693
+     ],
+     [
+      -136.4104,
+      57.4689
+     ],
+     [
+      -136.6501,
+      58.0158
+     ],
+     [
+      -136.8808,
+      58.258
+     ],
+     [
+      -137.052,
+      58.3969
+     ],
+     [
+      -137.0447,
+      58.3651
+     ],
+     [
+      -137.4413,
+      58.5204
+     ],
+     [
+      -137.6064,
+      58.6039
+     ],
+     [
+      -137.4028,
+      58.6147
+     ],
+     [
+      -137.6427,
+      58.7788
+     ],
+     [
+      -137.8691,
+      58.9584
+     ],
+     [
+      -138.147,
+      59.2447
+     ],
+     [
+      -138.4829,
+      59.4896
+     ],
+     [
+      -139.2515,
+      59.9678
+     ],
+     [
+      -139.4685,
+      60.0376
+     ]
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "name": "WASATCH",
+    "width_km": 20,
+    "approximate": false,
+    "source": "GEM GAF-DB (USGS Hazfaults 2014)",
+    "region": "America"
+   },
+   "geometry": {
+    "type": "LineString",
+    "coordinates": [
+     [
+      -112.0483,
+      41.6521
+     ],
+     [
+      -112.0561,
+      41.6164
+     ],
+     [
+      -111.9887,
+      41.4992
+     ],
+     [
+      -112.0293,
+      41.4436
+     ],
+     [
+      -112.0254,
+      41.3807
+     ],
+     [
+      -111.9307,
+      41.3068
+     ],
+     [
+      -111.9491,
+      41.2772
+     ],
+     [
+      -111.9242,
+      41.2148
+     ],
+     [
+      -111.9396,
+      41.1868
+     ],
+     [
+      -111.8983,
+      41.1314
+     ],
+     [
+      -111.9073,
+      41.0392
+     ],
+     [
+      -111.8526,
+      40.8905
+     ],
+     [
+      -111.9179,
+      40.8146
+     ],
+     [
+      -111.8922,
+      40.7687
+     ],
+     [
+      -111.8579,
+      40.7473
+     ],
+     [
+      -111.8632,
+      40.7121
+     ],
+     [
+      -111.7878,
+      40.6169
+     ],
+     [
+      -111.8014,
+      40.549
+     ],
+     [
+      -111.8391,
+      40.513
+     ],
+     [
+      -111.7467,
+      40.4812
+     ],
+     [
+      -111.7436,
+      40.411
+     ],
+     [
+      -111.6569,
+      40.3131
+     ],
+     [
+      -111.624,
+      40.2122
+     ],
+     [
+      -111.5508,
+      40.133
+     ],
+     [
+      -111.5727,
+      40.0842
+     ],
+     [
+      -111.6188,
+      40.0716
+     ],
+     [
+      -111.6436,
+      40.0062
+     ],
+     [
+      -111.6933,
+      39.9716
+     ],
+     [
+      -111.7339,
+      40.0845
+     ],
+     [
+      -111.7219,
+      40.0275
+     ],
+     [
+      -111.763,
+      39.9767
+     ],
+     [
+      -111.7578,
+      39.9443
+     ],
+     [
+      -111.8285,
+      39.7507
+     ],
+     [
+      -111.8216,
+      39.574
+     ],
+     [
+      -111.862,
+      39.5271
+     ],
+     [
+      -111.8851,
+      39.4572
+     ],
+     [
+      -111.9133,
+      39.4335
+     ],
+     [
+      -111.9226,
+      39.3807
+     ]
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "name": "HAYWARD",
+    "width_km": 20,
+    "approximate": false,
+    "source": "GEM GAF-DB (UCERF3)",
+    "region": "America"
+   },
+   "geometry": {
+    "type": "LineString",
+    "coordinates": [
+     [
+      -121.6638,
+      37.234
+     ],
+     [
+      -121.7247,
+      37.2578
+     ],
+     [
+      -121.8024,
+      37.3971
+     ],
+     [
+      -121.9145,
+      37.4831
+     ],
+     [
+      -122.413,
+      38.0575
+     ],
+     [
+      -122.474,
+      38.1963
+     ]
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "name": "APENNINES",
+    "width_km": 30,
+    "approximate": false,
+    "source": "EDSF13 (SHARE)",
+    "region": "Europe"
+   },
+   "geometry": {
+    "type": "LineString",
+    "coordinates": [
+     [
+      14.4531,
+      41.8882
+     ],
+     [
+      14.341,
+      42.0245
+     ],
+     [
+      14.2497,
+      42.1003
+     ],
+     [
+      14.1081,
+      42.1831
+     ],
+     [
+      13.9507,
+      42.2464
+     ]
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "name": "HELLENIC-ARC",
+    "width_km": 50,
+    "approximate": false,
+    "source": "EDSF13 (SHARE)",
+    "region": "Europe"
+   },
+   "geometry": {
+    "type": "LineString",
+    "coordinates": [
+     [
+      28.65,
+      36.3539
+     ],
+     [
+      28.4,
+      36.0422
+     ],
+     [
+      28.2328,
+      35.8
+     ],
+     [
+      28.1367,
+      35.55
+     ],
+     [
+      28.0472,
+      35.1
+     ],
+     [
+      27.9249,
+      34.75
+     ],
+     [
+      27.7544,
+      34.45
+     ],
+     [
+      27.5584,
+      34.2
+     ],
+     [
+      27.1,
+      33.7399
+     ],
+     [
+      26.85,
+      33.4612
+     ],
+     [
+      26.5897,
+      33.25
+     ],
+     [
+      26.3,
+      33.0604
+     ],
+     [
+      25.95,
+      32.8874
+     ],
+     [
+      25.85,
+      32.8451
+     ],
+     [
+      25.6,
+      32.8049
+     ],
+     [
+      25.3,
+      32.8488
+     ],
+     [
+      25.0,
+      32.9263
+     ],
+     [
+      24.45,
+      33.1499
+     ],
+     [
+      23.9653,
+      33.45
+     ],
+     [
+      23.75,
+      33.5053
+     ],
+     [
+      23.6,
+      33.4984
+     ],
+     [
+      23.3,
+      33.5175
+     ],
+     [
+      23.1,
+      33.5337
+     ],
+     [
+      23.05,
+      33.5562
+     ],
+     [
+      22.9,
+      33.5477
+     ],
+     [
+      22.35,
+      33.6017
+     ],
+     [
+      22.0,
+      33.6182
+     ],
+     [
+      21.9,
+      33.6399
+     ],
+     [
+      21.45,
+      33.8322
+     ],
+     [
+      21.1,
+      34.0224
+     ],
+     [
+      20.5717,
+      34.45
+     ],
+     [
+      20.3099,
+      34.75
+     ],
+     [
+      20.1774,
+      35.0
+     ],
+     [
+      20.1439,
+      35.15
+     ],
+     [
+      20.15,
+      35.2083
+     ],
+     [
+      20.0468,
+      35.45
+     ],
+     [
+      19.9718,
+      35.55
+     ],
+     [
+      19.95,
+      35.6115
+     ],
+     [
+      19.9,
+      35.6438
+     ],
+     [
+      19.7635,
+      35.8
+     ],
+     [
+      19.5524,
+      36.0
+     ],
+     [
+      19.4,
+      36.2181
+     ],
+     [
+      19.3485,
+      36.3
+     ],
+     [
+      19.2576,
+      36.6
+     ],
+     [
+      19.191,
+      36.75
+     ],
+     [
+      19.1778,
+      36.85
+     ],
+     [
+      19.05,
+      36.9975
+     ]
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "name": "RHINE-GRABEN",
+    "width_km": 20,
+    "approximate": false,
+    "source": "EDSF13 (SHARE)",
+    "region": "Europe"
+   },
+   "geometry": {
+    "type": "LineString",
+    "coordinates": [
+     [
+      7.6088,
+      48.1584
+     ],
+     [
+      7.658,
+      48.0821
+     ],
+     [
+      7.6841,
+      47.9729
+     ],
+     [
+      7.6472,
+      47.8575
+     ],
+     [
+      7.555,
+      47.7225
+     ]
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "name": "PYRENEES",
+    "width_km": 20,
+    "approximate": false,
+    "source": "EDSF13 (SHARE)",
+    "region": "Europe"
+   },
+   "geometry": {
+    "type": "LineString",
+    "coordinates": [
+     [
+      0.6759,
+      42.6645
+     ],
+     [
+      1.0,
+      42.645
+     ]
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "name": "BETIC",
+    "width_km": 20,
+    "approximate": false,
+    "source": "EDSF13 (SHARE)",
+    "region": "Europe"
+   },
+   "geometry": {
+    "type": "LineString",
+    "coordinates": [
+     [
+      -1.2219,
+      38.0091
+     ],
+     [
+      -1.4258,
+      37.8608
+     ],
+     [
+      -1.5,
+      37.7776
+     ],
+     [
+      -1.6931,
+      37.6831
+     ],
+     [
+      -1.8783,
+      37.4783
+     ]
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "name": "NORTH-ANATOLIAN",
+    "width_km": 30,
+    "approximate": false,
+    "source": "EDSF13 (SHARE)",
+    "region": "Middle East"
+   },
+   "geometry": {
+    "type": "LineString",
+    "coordinates": [
+     [
+      39.7851,
+      39.6696
+     ],
+     [
+      39.4981,
+      39.7795
+     ],
+     [
+      39.308,
+      39.8868
+     ],
+     [
+      39.1901,
+      39.8909
+     ],
+     [
+      38.5133,
+      40.0522
+     ],
+     [
+      38.1923,
+      40.1684
+     ],
+     [
+      37.858,
+      40.2615
+     ],
+     [
+      37.0637,
+      40.4496
+     ],
+     [
+      36.9704,
+      40.5059
+     ],
+     [
+      36.7339,
+      40.5261
+     ],
+     [
+      36.6197,
+      40.5519
+     ],
+     [
+      36.5017,
+      40.5395
+     ],
+     [
+      36.1476,
+      40.5766
+     ],
+     [
+      35.7914,
+      40.5599
+     ],
+     [
+      36.6508,
+      40.7258
+     ],
+     [
+      36.0425,
+      40.9022
+     ],
+     [
+      35.927,
+      40.9188
+     ],
+     [
+      35.8249,
+      40.9628
+     ],
+     [
+      35.3875,
+      41.0934
+     ],
+     [
+      34.7993,
+      41.1191
+     ],
+     [
+      34.6827,
+      41.106
+     ],
+     [
+      34.4485,
+      41.1237
+     ],
+     [
+      34.3373,
+      41.0942
+     ],
+     [
+      33.8702,
+      41.0461
+     ],
+     [
+      33.1791,
+      40.9366
+     ],
+     [
+      33.2602,
+      40.9584
+     ],
+     [
+      32.1317,
+      40.792
+     ],
+     [
+      31.0092,
+      40.5689
+     ],
+     [
+      30.9705,
+      40.7791
+     ],
+     [
+      30.7283,
+      40.697
+     ],
+     [
+      30.6112,
+      40.686
+     ],
+     [
+      30.4979,
+      40.7112
+     ],
+     [
+      30.2628,
+      40.7254
+     ],
+     [
+      29.792,
+      40.7055
+     ],
+     [
+      29.6813,
+      40.7365
+     ],
+     [
+      29.2279,
+      40.7157
+     ],
+     [
+      28.9146,
+      40.8571
+     ],
+     [
+      28.7926,
+      40.8751
+     ],
+     [
+      28.298,
+      40.84
+     ],
+     [
+      28.0563,
+      40.7968
+     ],
+     [
+      27.8811,
+      40.8115
+     ],
+     [
+      27.5014,
+      40.7961
+     ],
+     [
+      27.067,
+      40.6829
+     ],
+     [
+      26.0856,
+      40.2724
+     ],
+     [
+      25.7738,
+      40.212
+     ],
+     [
+      25.5241,
+      40.1235
+     ],
+     [
+      25.0054,
+      39.9848
      ]
     ]
    }

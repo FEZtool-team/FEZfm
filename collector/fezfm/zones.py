@@ -47,6 +47,8 @@ def zone_profiles(rows: Iterable[tuple], zones: tuple[faults.Zone, ...] | None =
         out.append(
             {
                 "name": z.name,
+                "region": z.region,
+                "source": z.source,
                 "width_km": z.width_km,
                 "approximate": z.approximate,
                 "trace": [[round(x, 4), round(y, 4)] for x, y in z.line],

@@ -158,7 +158,7 @@ def to_rows(events: list[Event], cmts: list[Cmt] | None = None) -> list[dict]:
     for i, e in enumerate(events):
         p = e.preferred
         region = in_iran_region(p.lat, p.lon)
-        zone, dist = faults.tag(p.lat, p.lon, zones) if region else (None, None)
+        zone, dist = faults.tag(p.lat, p.lon, zones)
         ordered = sorted(e.reports, key=lambda r: (r is not p, r.source))
         c = matched.get(i)
         rows.append(

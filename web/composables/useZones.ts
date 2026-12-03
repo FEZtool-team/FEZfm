@@ -14,6 +14,8 @@ export interface ZoneEvent {
 
 export interface ZoneProfile {
   name: string;
+  region: string;
+  source: string | null;
   width_km: number;
   approximate: boolean;
   trace: [number, number][];

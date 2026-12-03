@@ -1,11 +1,15 @@
-"""The 21 monitored fault zones from Faultiuo, and event-to-zone tagging.
+"""The monitored fault zones, and event-to-zone tagging.
 
-Faultiuo reads each zone's trace from ``~/GMTdata/KML/Time_Section/<Name>.kml``
-(first <coordinates> block) and buffers it by 20, 40 or 50 km. Those KML files
-are not published, so ``data/fault_zones.geojson`` ships *approximate* traces
-drawn from the published locations of each fault system, with Faultiuo's
-buffer widths. Every feature carries ``approximate: true`` until it is
-replaced from the original KML with ``fezfm import-kml <dir>``.
+21 zones come from Faultiuo. Faultiuo reads each zone's trace from
+``~/GMTdata/KML/Time_Section/<Name>.kml`` (first <coordinates> block) and
+buffers it by 20, 40 or 50 km. Those KML files are not published, so
+``data/fault_zones.geojson`` ships *approximate* traces drawn from the
+published locations of each fault system, with Faultiuo's buffer widths.
+Every Faultiuo feature carries ``approximate: true`` until it is replaced
+from the original KML with ``fezfm import-kml <dir>``.
+
+The remaining zones are published regional faults (GEM Global Active Faults,
+EDSF13/SHARE) added by ``scripts/build_zones.py``, grouped by ``region``.
 """
 
 from __future__ import annotations
@@ -52,26 +56,43 @@ class Zone:
     width_km: float
     line: tuple[tuple[float, float], ...]  # (lon, lat)
     approximate: bool
+    region: str = "Middle East"
+    source: str | None = None
+    # lon/lat bbox expanded by the buffer, for the tag() pre-filter
+    bounds: tuple[float, float, float, float] = (0.0, 0.0, 0.0, 0.0)
 
 
 @lru_cache(maxsize=1)
 def load_zones(path: Path = ZONES_FILE) -> tuple[Zone, ...]:
     data = json.loads(path.read_text())
-    return tuple(
-        Zone(
-            name=f["properties"]["name"],
-            width_km=float(f["properties"]["width_km"]),
-            line=tuple((float(x), float(y)) for x, y, *_ in f["geometry"]["coordinates"]),
-            approximate=bool(f["properties"].get("approximate", False)),
+    zones = []
+    for f in data["features"]:
+        p = f["properties"]
+        line = tuple((float(x), float(y)) for x, y, *_ in f["geometry"]["coordinates"])
+        pad = float(p["width_km"]) / 111.0
+        lons = [x for x, _ in line]
+        lats = [y for _, y in line]
+        zones.append(
+            Zone(
+                name=p["name"],
+                width_km=float(p["width_km"]),
+                line=line,
+                approximate=bool(p.get("approximate", False)),
+                region=str(p.get("region", "Middle East")),
+                source=p.get("source"),
+                bounds=(min(lons) - pad, max(lons) + pad, min(lats) - pad, max(lats) + pad),
+            )
         )
-        for f in data["features"]
-    )
+    return tuple(zones)
 
 
 def tag(lat: float, lon: float, zones: tuple[Zone, ...] | None = None) -> tuple[str | None, float | None]:
     """Return (zone name, distance km) of the nearest zone whose buffer holds the point."""
     best: tuple[str | None, float | None] = (None, None)
     for z in zones if zones is not None else load_zones():
+        x1, x2, y1, y2 = z.bounds
+        if not (x1 <= lon <= x2 and y1 <= lat <= y2):
+            continue
         d = point_to_polyline_km(lat, lon, list(z.line))
         if d <= z.width_km and (best[1] is None or d < best[1]):
             best = (z.name, round(d, 1))
@@ -95,7 +116,10 @@ def kml_first_trace(text: str) -> list[tuple[float, float]]:
 
 
 def import_kml(kml_dir: Path, path: Path = ZONES_FILE) -> list[str]:
-    """Replace approximate traces with Faultiuo's KML traces where files exist."""
+    """Replace approximate traces with Faultiuo's KML traces where files exist.
+
+    Non-Faultiuo zones (GEM/EDSF13) are left untouched.
+    """
     data = json.loads(path.read_text())
     by_name = {f["properties"]["name"]: f for f in data["features"]}
     replaced = []
@@ -106,11 +130,17 @@ def import_kml(kml_dir: Path, path: Path = ZONES_FILE) -> list[str]:
         line = kml_first_trace(kml.read_text())
         by_name[name] = {
             "type": "Feature",
-            "properties": {"name": name, "width_km": width, "approximate": False, "source": f"Faultiuo {fname}"},
+            "properties": {
+                "name": name,
+                "width_km": width,
+                "approximate": False,
+                "source": f"Faultiuo {fname}",
+                "region": "Middle East",
+            },
             "geometry": {"type": "LineString", "coordinates": [[round(x, 4), round(y, 4)] for x, y in line]},
         }
         replaced.append(name)
-    data["features"] = [by_name[n] for n in FAULTIUO_ZONES if n in by_name]
+    data["features"] = list(by_name.values())
     path.write_text(json.dumps(data, indent=1) + "\n")
     load_zones.cache_clear()
     return replaced

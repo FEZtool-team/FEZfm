@@ -90,7 +90,20 @@ def test_fault_tagging():
     assert faults.tag(35.75, 51.40)[0] == "TEHRAN"
     # Middle of the Lut desert, far from every monitored trace.
     assert faults.tag(30.5, 59.0)[0] is None
-    assert len(faults.load_zones()) == 21
+    zones = faults.load_zones()
+    assert len(zones) == 37
+    by_name = {z.name: z for z in zones}
+    assert by_name["AVAJ"].region == "Middle East" and by_name["AVAJ"].approximate
+    assert by_name["NORTH-ANATOLIAN"].region == "Middle East"
+    assert by_name["SAN-ANDREAS"].region == "America"
+    assert by_name["HAIYUAN"].region == "East Asia"
+    assert by_name["RHINE-GRABEN"].region == "Europe"
+    # A point on a regional zone trace tags that zone (tagging is no longer
+    # limited to the Iran region).
+    gj = json.loads(Path("fezfm/data/fault_zones.geojson").read_text())
+    denali = next(f for f in gj["features"] if f["properties"]["name"] == "DENALI")
+    x, y = denali["geometry"]["coordinates"][0]
+    assert faults.tag(y, x, zones)[0] == "DENALI"
 
 
 def test_swarm_flag():
@@ -172,10 +185,16 @@ def test_rebuild_and_export(con, reports, tmp_path, monkeypatch):
     assert stats["region"]["n"] == 21
     assert stats["world"]["n"] == 0
     assert stats["sequences"] == []  # fixture maximum is below the M4.5 mainshock threshold
-    assert res["zones"] == 21
+    assert res["zones"] == 37
     zjson = json.loads((out / "zones.json").read_text())
-    assert len(zjson["zones"]) == 21
+    assert len(zjson["zones"]) == 37
     assert zjson["zones"][0]["name"] == "AVAJ"
+    assert zjson["zones"][0]["region"] == "Middle East"
+    assert zjson["zones"][0]["approximate"] is True
+    by_name = {z["name"]: z for z in zjson["zones"]}
+    assert by_name["DENALI"]["region"] == "America"
+    assert by_name["HAIYUAN"]["region"] == "East Asia"
+    assert by_name["RHINE-GRABEN"]["region"] == "Europe"
     assert (out / "zones" / "AVAJ.csv").read_text().splitlines()[0] == "time_utc,lat,lon,depth_km,mag,along_km"
 
 

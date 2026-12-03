@@ -35,9 +35,9 @@ Monitor workflow, GitHub Actions (every 30 min)
 - **Beach balls.** GCMT moment-tensor solutions are matched one-to-one within 150 s and a magnitude-dependent distance window. The site draws them as lower-hemisphere equal-area beach balls; the event popup links to the GCMT page.
 - **Significant.** M5+ anywhere, or M4+ in the Iran region.
 - **Active sequence.** 5 or more events within 25 km in 6 hours.
-- **Fault zones.** The 21 zones Faultiuo monitors, with its buffer widths of 20, 40 or 50 km.
+- **Fault zones.** The 21 zones Faultiuo monitors (buffer widths of 20, 40 or 50 km) plus published traces of 16 regional systems from GEM Global Active Faults and EDSF13 (SHARE), grouped into East Asia, Middle East, Europe and America.
 
-The zone traces in `collector/fezfm/data/fault_zones.geojson` are approximate until Faultiuo's KML files are added (see below).
+The Faultiuo zone traces in `collector/fezfm/data/fault_zones.geojson` are approximate until Faultiuo's KML files are added (see below); the regional traces are rebuilt by `collector/scripts/build_zones.py` from the reference catalogs.
 
 ## Fault-zone profiles
 
@@ -47,11 +47,11 @@ Every zone has a profile page (`/zones/VAN-TABRIZ/`) built from the stored catal
 - a **time section**, distance along the trace against time, the figure that reveals migration of activity along the system (the dashed lines are the segment kinks of the trace);
 - a **depth section**, hypocentres against distance along the trace, to read off the seismogenic depth range and any dip.
 
-`data/zones.json` carries all 21 profiles (trace, segment kinks in km, and the projected events with time, depth, magnitude and along-trace distance), and `data/zones/<NAME>.csv` has one row per event (`time_utc, lat, lon, depth_km, mag, along_km`). The zone index at `/zones/` lists every zone with its event count, largest event and trace length.
+`data/zones.json` carries all 37 profiles (trace, segment kinks in km, and the projected events with time, depth, magnitude and along-trace distance), and `data/zones/<NAME>.csv` has one row per event (`time_utc, lat, lon, depth_km, mag, along_km`). The zone index at `/zones/` groups the zones into the four regions, each headed by a regional plan map of its traces and events.
 
 ## News reports
 
-Every calendar month gets a report page (`/news/2026-12/`) built from the original Faultiuo conventions: the month's totals, the largest event worldwide and in the Iran region, the active sequences with their Omori fits, a table of activity in the 21 monitored fault zones, and the notable events. Months with fewer than 100 stored events stay out of the sitemap.
+Every calendar month gets a report page (`/news/2026-12/`) built from the original Faultiuo conventions: the month's totals, the largest event worldwide and in the Iran region, the active sequences with their Omori fits, a table of activity in the monitored fault zones, and the notable events. Months with fewer than 100 stored events stay out of the sitemap.
 
 ## Statistics
 
@@ -149,13 +149,13 @@ cd collector
 uv run fezfm import-kml ~/GMTdata/KML/Time_Section
 ```
 
-This replaces the approximate traces and clears the "approximate" note on the site.
+This replaces the approximate traces and clears the "approximate" note on the site. The regional GEM and EDSF13 zones are left untouched.
 
 ## Data credits
 
 - Earthquake reports: USGS, EMSC and the ISC (International Seismological Centre, isc.ac.uk); earlier events also from IRSC (Institute of Geophysics, University of Tehran).
 - Focal mechanisms: the Global Centroid-Moment-Tensor (GCMT) project, globalcmt.org.
-- Active faults: [GEM Global Active Faults Database](https://github.com/GEMScienceTools/gem-global-active-faults), CC BY-SA 4.0.
+- Active faults: [GEM Global Active Faults Database](https://github.com/GEMScienceTools/gem-global-active-faults), CC BY-SA 4.0, and the European Database of Seismogenic Faults [EDSF13](https://edsf13.ingv.it/) (SHARE), CC BY 4.0.
 - Plate boundaries: Bird (2003), [PB2002](https://github.com/fraxen/tectonicplates), ODC-BY 1.0.
 - Relief: [GEBCO Grid](https://www.gebco.net/) shaded relief, GEBCO Compilation Group; tiles built once by `collector/scripts/gebco_tiles.py`.
 - Country outlines: [Natural Earth](https://www.naturalearthdata.com/), public domain.

@@ -36,6 +36,8 @@ def test_zone_profiles_shape():
     ]
     (p,) = zones.zone_profiles(rows, zones=(z,))
     assert p["name"] == "TEST"
+    assert p["region"] == "Middle East"
+    assert p["source"] is None
     assert p["n"] == 2
     assert p["largest"] == 4.2
     assert p["d_max"] == 10.0
