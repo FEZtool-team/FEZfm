@@ -25,12 +25,12 @@
           <div class="rounded-lg border border-glass p-4">
             <h3 class="text-sm text-fez-400">Worldwide</h3>
             <LargestEvent v-if="report.largest.world" :q="report.largest.world" />
-            <p v-else class="mt-2 text-sm text-fez-400">No events outside the Iran region this month.</p>
+            <p v-else class="mt-2 text-sm text-fez-400">No events outside the monitored fault zones this month.</p>
           </div>
           <div class="rounded-lg border border-glass p-4">
-            <h3 class="text-sm text-fez-400">Iran and adjacent areas</h3>
-            <LargestEvent v-if="report.largest.region" :q="report.largest.region" />
-            <p v-else class="mt-2 text-sm text-fez-400">No events in the Iran region this month.</p>
+            <h3 class="text-sm text-fez-400">Inside a monitored fault zone</h3>
+            <LargestEvent v-if="report.largest.zone" :q="report.largest.zone" />
+            <p v-else class="mt-2 text-sm text-fez-400">No events in a monitored fault zone this month.</p>
           </div>
         </div>
       </section>
@@ -39,7 +39,7 @@
         <h2 id="sequences-title" class="text-lg font-semibold text-fez-100">Active sequences</h2>
         <p class="paragraph mt-1 text-sm">
           Mainshock-aftershock sequences found in the month with the Utsu windows. The Omori fit is
-          λ(t) = K ⁄ (t + c)<sup>p</sup>, t in days after the mainshock.
+          <BaseMath tex="\lambda(t) = \dfrac{K}{(t + c)^p}" />, with <BaseMath tex="t" /> in days after the mainshock.
         </p>
         <div class="mt-3 grid gap-3 lg:grid-cols-2">
           <div v-for="s in report.sequences" :key="s.id" class="rounded-lg border border-glass p-4">
@@ -135,8 +135,8 @@ const summary = computed(() => {
   if (!o) return [];
   return [
     { label: "Events", value: o.events },
-    { label: "In the Iran region", value: o.region },
-    { label: "Worldwide", value: o.world },
+    { label: "In a monitored zone", value: o.zone ?? 0 },
+    { label: "Outside the zones", value: o.outside ?? 0 },
     { label: "Significant", value: o.significant },
   ];
 });
@@ -145,7 +145,7 @@ const summary = computed(() => {
 usePageSeo({
   path: `/news/${month}/`,
   title: `${monthLabel(month)} earthquake report | FEZfm`,
-  description: `FEZfm monthly report for ${monthLabel(month)}: largest events worldwide and in the Iran region, active sequences and fault-zone activity.`,
+  description: `FEZfm monthly report for ${monthLabel(month)}: largest events worldwide and in the monitored fault zones, active sequences and fault-zone activity.`,
   noindex: !report.value || (report.value.overview.events ?? 0) < MIN_INDEXED_EVENTS,
 });
 useJsonLd(() => {
@@ -156,7 +156,7 @@ useJsonLd(() => {
       "@id": `${site}/news/${month}/#report`,
       name: `FEZfm earthquake report for ${monthLabel(month)}`,
       datePublished: report.value.generated_at,
-      about: "Earthquake activity in Iran and adjacent areas, and significant events worldwide.",
+      about: "Earthquake activity in the monitored fault zones and significant events worldwide.",
     });
   }
   return items;

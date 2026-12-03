@@ -3,7 +3,7 @@ import type { Quake } from "~/composables/useQuakes";
 export interface NewsMonthInfo {
   month: string; // YYYY-MM, UTC
   events: number;
-  region: number;
+  zone?: number; // events inside a monitored fault zone
   significant: number;
   sequences: number;
   largest: Quake | null; // largest worldwide event of the month
@@ -21,7 +21,7 @@ export interface NewsSequence {
   lon: number;
   mag: number;
   place: string | null;
-  region: boolean;
+  region: boolean; // legacy flag from the collector; not shown
   n: number;
   r_km: number;
   t_days: number;
@@ -42,12 +42,12 @@ export interface NewsReport {
   generated_at: string;
   overview: {
     events: number;
-    region: number;
-    world: number;
+    zone?: number; // inside a monitored fault zone
+    outside?: number; // outside every zone
     significant: number;
     sources: string[];
   };
-  largest: { world: Quake | null; region: Quake | null };
+  largest: { world: Quake | null; zone: Quake | null };
   sequences: NewsSequence[];
   zones: NewsZone[];
   notable: Quake[];

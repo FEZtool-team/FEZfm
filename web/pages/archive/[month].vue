@@ -5,7 +5,7 @@
       <span class="mx-1.5" aria-hidden="true">/</span>
       <span aria-current="page">{{ label }}</span>
     </nav>
-    <h1 class="mt-3 text-3xl font-bold text-fez-50 sm:text-4xl">Earthquakes in Iran and worldwide, {{ label }}</h1>
+    <h1 class="mt-3 text-3xl font-bold text-fez-50 sm:text-4xl">Earthquakes worldwide, {{ label }}</h1>
 
     <template v-if="summary">
       <p class="paragraph mt-4 max-w-3xl">{{ lead }}</p>
@@ -33,9 +33,9 @@
       </div>
 
       <section class="mt-10" aria-labelledby="month-events">
-        <h2 id="month-events" class="text-lg font-semibold text-fez-100">Significant events and events in the Iran region</h2>
+        <h2 id="month-events" class="text-lg font-semibold text-fez-100">Significant events and events in the monitored fault zones</h2>
         <p class="paragraph mt-1 text-sm">
-          Significant means M5 or larger anywhere, or M4 or larger in Iran and adjacent areas. Newest first<template
+          Significant means M5 or larger, or M4 or larger inside a monitored fault zone. Newest first<template
             v-if="summary.rowsTotal > summary.rows.length"
           >; the first {{ summary.rows.length }} of {{ fmt(summary.rowsTotal) }} are listed, and the CSV has them all</template>.
         </p>
@@ -73,7 +73,7 @@
             </tbody>
           </table>
           <p v-if="!summary.rows.length" class="px-5 py-10 text-center text-sm text-fez-400">
-            No significant events and no events in the Iran region in {{ label }}.
+            No significant events and no events in a monitored fault zone in {{ label }}.
           </p>
         </div>
       </section>
@@ -88,7 +88,7 @@
 
     <p class="mt-8 text-xs text-fez-500">
       Times are UTC. Events are merged from USGS, EMSC and ISC reports<template v-if="summary?.sources.includes('irsc')">, and IRSC
-      for events collected earlier</template>. All events in Iran and adjacent areas are kept; elsewhere M2.5 and above.
+      for events collected earlier</template>. Every event inside a monitored fault zone is kept; elsewhere M2.5 and above.
       See <NuxtLink to="/about" class="underline decoration-fez-600 underline-offset-4 hover:text-fez-50">sources and method</NuxtLink>.
     </p>
   </div>
@@ -131,10 +131,10 @@ const lead = computed(() => {
   if (!s) return "";
   const when = ongoing ? `So far in ${label} (up to ${utc(index.value!.generated_at)})` : `In ${label} (UTC)`;
   const parts = [
-    `${when}, FEZfm recorded ${fmt(s.events)} earthquakes: ${fmt(s.region)} in Iran and adjacent areas and ${fmt(s.significant)} significant events.`,
+    `${when}, FEZfm recorded ${fmt(s.events)} earthquakes, ${fmt(s.zone)} of them in a monitored fault zone, and ${fmt(s.significant)} significant events.`,
   ];
   if (s.largest) parts.push(`The largest was ${describe(s.largest)}.`);
-  if (s.largestRegion && s.largestRegion.id !== s.largest?.id) parts.push(`In the Iran region the largest was ${describe(s.largestRegion)}.`);
+  if (s.largestZone && s.largestZone.id !== s.largest?.id) parts.push(`In the monitored fault zones the largest was ${describe(s.largestZone)}.`);
   return parts.join(" ");
 });
 
@@ -143,21 +143,21 @@ const stats = computed(() => {
   if (!s) return [];
   return [
     { label: "Events", value: fmt(s.events), note: ongoing ? "so far" : "" },
-    { label: "Iran and adjacent areas", value: fmt(s.region), note: "" },
-    { label: "Significant", value: fmt(s.significant), note: "M5+ worldwide, M4+ in the Iran region" },
+    { label: "In a monitored zone", value: fmt(s.zone ?? 0), note: "" },
+    { label: "Significant", value: fmt(s.significant), note: "M5+, or M4+ inside a zone" },
     { label: "Largest", value: s.largest ? mag(s.largest) : "–", note: s.largest?.place ?? "" },
   ];
 });
 
 const description = computed(() => {
   const s = summary.value;
-  if (!s) return `Earthquakes in Iran and worldwide in ${label}, from USGS, EMSC and ISC.`;
+  if (!s) return `Earthquakes worldwide in ${label}, from USGS, EMSC and ISC.`;
   const largest = s.largest ? ` Largest: ${mag(s.largest)}, ${s.largest.place || "unnamed location"}.` : "";
-  return `${fmt(s.events)} earthquakes in ${label}${ongoing ? " so far" : ""}: ${fmt(s.region)} in Iran and adjacent areas, ${fmt(s.significant)} significant.${largest}`;
+  return `${fmt(s.events)} earthquakes in ${label}${ongoing ? " so far" : ""}: ${fmt(s.zone)} in a monitored fault zone, ${fmt(s.significant)} significant.${largest}`;
 });
 
 const path = `/archive/${month}/`;
-const title = `Earthquakes in Iran and worldwide, ${label} | FEZfm`;
+const title = `Earthquakes worldwide, ${label} | FEZfm`;
 usePageSeo(() => ({
   path,
   title,
@@ -170,7 +170,7 @@ useJsonLd(() => [
   {
     "@type": "Dataset",
     "@id": `${site}${path}#dataset`,
-    name: `Earthquakes in Iran and worldwide, ${label}`,
+    name: `Earthquakes worldwide, ${label}`,
     description: lead.value || description.value,
     url: `${site}${path}`,
     temporalCoverage: monthInterval(month),

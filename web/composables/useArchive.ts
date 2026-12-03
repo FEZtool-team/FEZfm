@@ -3,7 +3,8 @@ import type { Quake } from "~/composables/useQuakes";
 export interface MonthInfo {
   month: string; // YYYY-MM, UTC
   events: number;
-  region: number;
+  /** Events inside a monitored fault zone (absent in exports made before this field existed). */
+  zone?: number;
   significant: number;
 }
 
@@ -41,13 +42,13 @@ export type MonthRow = Pick<Quake, "id" | "t" | "mag" | "magType" | "depth" | "p
 export interface MonthSummary {
   month: string;
   events: number;
-  region: number;
+  zone: number;
   significant: number;
   /** Source names that reported at least one event this month. */
   sources: string[];
   largest: MonthRow | null;
-  largestRegion: MonthRow | null;
-  /** Significant events and events in the Iran region, newest first. */
+  largestZone: MonthRow | null;
+  /** Significant events and events in a monitored fault zone, newest first. */
   rows: MonthRow[];
   rowsTotal: number;
 }
@@ -71,18 +72,18 @@ const largestOf = (list: Quake[]) =>
 
 /** What the month page shows, computed from data/archive/YYYY-MM.json (events newest first). */
 export const summarizeMonth = (month: string, events: Quake[]): MonthSummary => {
-  const regional = events.filter((q) => q.region);
-  const listed = events.filter((q) => q.sig || q.region);
+  const zoned = events.filter((q) => q.zone);
+  const listed = events.filter((q) => q.sig || q.zone);
   const largest = largestOf(events);
-  const largestRegion = largestOf(regional);
+  const largestZone = largestOf(zoned);
   return {
     month,
     events: events.length,
-    region: regional.length,
+    zone: zoned.length,
     significant: events.filter((q) => q.sig).length,
     sources: [...new Set(events.flatMap((q) => q.sources.map((s) => s.name)))],
     largest: largest && row(largest),
-    largestRegion: largestRegion && row(largestRegion),
+    largestZone: largestZone && row(largestZone),
     rows: listed.slice(0, MONTH_ROW_LIMIT).map(row),
     rowsTotal: listed.length,
   };

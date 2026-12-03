@@ -1,7 +1,7 @@
 <template>
   <figure class="rounded-lg border border-glass p-4">
     <figcaption class="flex items-baseline justify-between gap-2">
-      <span class="text-sm text-fez-100">Events per day, Iran and adjacent areas</span>
+      <span class="text-sm text-fez-100">Events per day in the monitored fault zones</span>
       <span class="text-xs text-fez-500">last 30 days</span>
     </figcaption>
 
@@ -11,7 +11,7 @@
         <path
           v-for="(d, i) in days"
           :key="d.day"
-          :d="bar(i, d.region)"
+          :d="bar(i, d.zone)"
           class="transition-opacity"
           :class="hover === null || hover === i ? 'fill-fm-500' : 'fill-fm-500/40'"
         />
@@ -24,7 +24,7 @@
         :style="{ left: `${((hover + 0.5) / days.length) * 100}%` }"
       >
         <span class="text-fez-400">{{ days[hover].day }}</span>
-        <span class="ml-2 tabular-nums text-fez-50">{{ days[hover].region }} events</span>
+        <span class="ml-2 tabular-nums text-fez-50">{{ days[hover].zone }} events</span>
       </div>
     </div>
     <div class="mt-1 flex justify-between text-[11px] tabular-nums text-fez-500">
@@ -36,9 +36,9 @@
     <!-- sr-only on the table itself does not clip its rows, which then extend the page below the footer. -->
     <div class="sr-only">
       <table>
-        <caption>Events per day in Iran and adjacent areas</caption>
+        <caption>Events per day in the monitored fault zones</caption>
         <thead><tr><th>Day</th><th>Events</th></tr></thead>
-        <tbody><tr v-for="d in days" :key="d.day"><td>{{ d.day }}</td><td>{{ d.region }}</td></tr></tbody>
+        <tbody><tr v-for="d in days" :key="d.day"><td>{{ d.day }}</td><td>{{ d.zone }}</td></tr></tbody>
       </table>
     </div>
   </figure>
@@ -53,7 +53,7 @@ const H = 100;
 const GAP = 2;
 
 const days = computed(() => latest.value?.daily ?? []);
-const max = computed(() => Math.max(1, ...days.value.map((d) => d.region)));
+const max = computed(() => Math.max(1, ...days.value.map((d) => d.zone)));
 const step = computed(() => W / Math.max(1, days.value.length));
 const grid = computed(() => [max.value / 2, max.value]);
 const y = (v: number) => H - (v / max.value) * (H - 4);
