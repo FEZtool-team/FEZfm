@@ -19,6 +19,7 @@ from . import get
 
 NAME = "gcmt"
 URL = "https://www.globalcmt.org/cgi-bin/globalcmt-cgi-bin/CMT5/form"
+EVENT_URL = "https://www.globalcmt.org/cgi-bin/globalcmt-cgi-bin/CMT5/form?eventname={name}"
 
 # list=6: "GMT psmeca input" -- lon lat depth mrr mtt mpp mrt mrp mtp iexp name,
 # with the tensor in 10**iexp dyne-cm (r=up, t=south, p=east). Names are
@@ -72,6 +73,8 @@ def parse(payload: str) -> list[Cmt]:
                 strike2=strike2,
                 dip2=dip2,
                 rake2=rake2,
+                source=NAME,
+                url=EVENT_URL.format(name=name),
             )
         )
     return out

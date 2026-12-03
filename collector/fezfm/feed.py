@@ -8,6 +8,9 @@ from . import beachball
 
 SOURCE_LABELS = {"irsc": "IRSC", "usgs": "USGS", "emsc": "EMSC", "isc": "ISC"}
 
+# Mechanism source -> the label shown on the site.
+CMT_LABELS = {"gcmt": "GCMT", "usgs_mt": "USGS"}
+
 
 def z(dt: datetime) -> str:
     return dt.strftime("%Y-%m-%dT%H:%M:%SZ")
@@ -35,8 +38,11 @@ def summary(ev: dict) -> str:
     return ". ".join(parts) + "."
 
 
-def item(ev: dict) -> dict:
-    """Compact JSON record consumed by the web app."""
+def item(ev: dict, waveforms: set[str] | None = None) -> dict:
+    """Compact JSON record consumed by the web app.
+
+    ``wf`` is set when the event has a trace plot under data/waveforms/.
+    """
     out = {
         "id": ev["event_id"],
         "t": z(ev["time_utc"]),
@@ -57,15 +63,19 @@ def item(ev: dict) -> dict:
         "sequence": ev["sequence"],
     }
     if ev.get("cmt_name"):
+        source = ev.get("cmt_source") or "gcmt"
         out["cmt"] = {
             "name": ev["cmt_name"],
+            "source": CMT_LABELS.get(source, source),
             "mw": None if ev["cmt_mw"] is None else round(ev["cmt_mw"], 2),
             "strike": None if ev["cmt_strike"] is None else round(ev["cmt_strike"], 1),
             "dip": None if ev["cmt_dip"] is None else round(ev["cmt_dip"], 1),
             "rake": None if ev["cmt_rake"] is None else round(ev["cmt_rake"], 1),
-            "beachball": f"beachballs/{ev['cmt_name']}.svg",
-            "url": beachball.GCMT_URL.format(name=ev["cmt_name"]),
+            "beachball": f"beachballs/{beachball.file_name(source, ev['cmt_name'])}",
+            "url": ev.get("cmt_url") or beachball.GCMT_URL.format(name=ev["cmt_name"]),
         }
+    if waveforms and ev["event_id"] in waveforms:
+        out["wf"] = f"waveforms/{ev['event_id'].replace(':', '_')}.svg"
     return out
 
 

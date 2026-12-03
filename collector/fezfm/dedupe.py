@@ -6,8 +6,8 @@ locate the same event a few seconds and a few tens of km apart (IRSC vs
 USGS/EMSC for the 16 Oct 2026 Minab events: 1-2 s, 5-25 km, 0.1-0.3 mag).
 
 The preferred report supplies the event's location and magnitude. Inside the
-Iran region IRSC is preferred, the same priority Faultiuo gives it in
-gen_final_eq_df(); elsewhere USGS, then EMSC.
+IRSC region box (24-41 N, 42-64 E) IRSC is preferred, because it is the local
+network there; elsewhere USGS, then EMSC, then ISC.
 """
 
 from __future__ import annotations
@@ -117,8 +117,11 @@ def match_cmts_by(keys: list[tuple[datetime, float, float, float | None]], cmts:
     cmts = sorted(cmts, key=lambda c: c.time_utc)
     if not cmts:
         return pairs
+    # When a window is wide enough that a key can see several solutions, the
+    # reviewed Global CMT one is preferred; normally only one exists per event.
+    cmts = sorted(cmts, key=lambda c: (c.time_utc, c.source != "gcmt"))
     order = sorted(range(len(keys)), key=lambda i: keys[i][0])
-    used: set[str] = set()
+    used: set[tuple[str, str]] = set()
     lo = 0
     for i in order:
         t, lat, lon, mag = keys[i]
@@ -129,7 +132,7 @@ def match_cmts_by(keys: list[tuple[datetime, float, float, float | None]], cmts:
         while hi < len(cmts) and cmts[hi].time_utc <= t + CMT_MAX_DT:
             c = cmts[hi]
             hi += 1
-            if c.name in used:
+            if c.key() in used:
                 continue
             km = haversine_km(lat, lon, c.lat, c.lon)
             cap = CMT_BASE_KM + max(0.0, (mag or 6.5) - 6.5) * 20.0
@@ -141,7 +144,7 @@ def match_cmts_by(keys: list[tuple[datetime, float, float, float | None]], cmts:
             if best is None or score < best[0]:
                 best = (score, c)
         if best is not None:
-            used.add(best[1].name)
+            used.add(best[1].key())
             pairs.append((i, best[1]))
     return pairs
 
@@ -184,6 +187,8 @@ def to_rows(events: list[Event], cmts: list[Cmt] | None = None) -> list[dict]:
                 "cmt_strike": c.strike1 if c else None,
                 "cmt_dip": c.dip1 if c else None,
                 "cmt_rake": c.rake1 if c else None,
+                "cmt_source": c.source if c else None,
+                "cmt_url": c.url if c else None,
             }
         )
     mark_sequences(rows)

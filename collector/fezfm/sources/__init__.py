@@ -23,7 +23,9 @@ def make_client() -> httpx.Client:
 
 # Gateway errors that usually clear on a second try: USGS answers a query it has
 # not cached in about 15 s, and its gateway sometimes gives up first (502).
-RETRY_STATUS = {502, 503, 504}
+# 429 is USGS rate limiting; 404 is what the USGS event-detail page answers
+# while a moment-tensor product is still being posted.
+RETRY_STATUS = {502, 503, 504, 429, 404}
 RETRY_WAITS = (5, 20)  # seconds before the second and third try
 
 

@@ -1,13 +1,15 @@
-"""Command line: fezfm collect | backfill | export | import-kml."""
+"""Command line: fezfm collect | backfill | mechanisms | waveforms | export | import-kml | waveform."""
 
 from __future__ import annotations
 
 import argparse
 import json
 import logging
+from datetime import timedelta
 from pathlib import Path
 
 from . import db, export, faults, pipeline, waveforms
+from .model import utcnow
 
 DEFAULT_DB = "fezfm.duckdb"
 DEFAULT_OUT = "../web/public/data"
@@ -43,7 +45,7 @@ def main(argv: list[str] | None = None) -> None:
     e.add_argument("--site-url", default=DEFAULT_SITE)
     e.add_argument("--db-url", default=None, help="public URL of the full DuckDB file")
 
-    k = sub.add_parser("import-kml", help="replace approximate zone traces with Faultiuo KML files")
+    k = sub.add_parser("import-kml", help="replace approximate zone traces with the FEZfm KML files")
     k.add_argument("--db", default=argparse.SUPPRESS, help=argparse.SUPPRESS)
     k.add_argument("kml_dir", type=Path, help="e.g. ~/GMTdata/KML/Time_Section")
 
@@ -56,6 +58,16 @@ def main(argv: list[str] | None = None) -> None:
     w.add_argument("--radius", type=float, default=waveforms.DEFAULT_RADIUS, help="station search radius in km")
     w.add_argument("--channel", action="append", default=list(waveforms.DEFAULT_CHANNELS), help="channel wildcard, repeatable (default: %(default)s)")
     w.add_argument("--max-stations", type=int, default=waveforms.DEFAULT_MAX_STATIONS, help="cap on stations fetched (default: %(default)s)")
+
+    p = sub.add_parser("waveforms", help="write trace plots for recent significant events into the site's data dir")
+    p.add_argument("--db", default=argparse.SUPPRESS, help=argparse.SUPPRESS)
+    p.add_argument("--out", type=Path, default=Path(DEFAULT_OUT), help="site data directory (default: %(default)s)")
+    p.add_argument("--days", type=int, default=7, help="look back this many days (default: %(default)s)")
+    p.add_argument("--limit", type=int, default=20, help="plots to write in this run (default: %(default)s)")
+
+    m = sub.add_parser("mechanisms", help="fetch USGS moment tensors for a period and attach them to stored events")
+    m.add_argument("--db", default=argparse.SUPPRESS, help=argparse.SUPPRESS)
+    m.add_argument("--days", type=int, default=90, help="look back this many days (default: %(default)s)")
 
     args = ap.parse_args(argv)
     logging.basicConfig(level=logging.INFO, format="%(levelname)s %(message)s")
@@ -70,6 +82,12 @@ def main(argv: list[str] | None = None) -> None:
             result = pipeline.run(con, args.source, args.snapshot)
         elif args.cmd == "backfill":
             result = pipeline.backfill(con, args.days, args.source)
+        elif args.cmd == "mechanisms":
+            end = utcnow()
+            result = {"attached": pipeline.backfill_mechanisms(con, end - timedelta(days=args.days), end)}
+        elif args.cmd == "waveforms":
+            end = utcnow()
+            result = {"plots": waveforms.collect_plots(con, Path(args.out), end - timedelta(days=args.days), args.limit)}
         elif args.cmd == "waveform":
             result = waveforms.download(
                 con,

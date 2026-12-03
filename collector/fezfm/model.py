@@ -6,7 +6,7 @@ from dataclasses import dataclass
 from datetime import datetime, timezone
 
 # IRSC's own search box, "Iran and adjacent areas" (lat 24-41, lon 42-64).
-# Faultiuo uses the same box for its IRSC catalog.
+# The same box is used for its IRSC catalog.
 IRAN_REGION = {"min_lat": 24.0, "max_lat": 41.0, "min_lon": 42.0, "max_lon": 64.0}
 
 # Outside the Iran region only events at or above this magnitude are kept,
@@ -18,6 +18,10 @@ WORLD_MIN_MAG = 2.5
 # EMSC and USGS. `fezfm collect --source irsc` still works from inside Iran.
 # ISC joins from the reviewed ISC Bulletin and its recent unreviewed events.
 SOURCES = ("usgs", "emsc", "isc")
+
+# Sources that publish moment tensors. They do not report earthquakes of
+# their own; their solutions are matched to the merged events.
+MECHANISM_SOURCES = ("gcmt", "usgs_mt")
 
 
 def in_iran_region(lat: float, lon: float) -> bool:
@@ -53,11 +57,13 @@ class Report:
 
 @dataclass(frozen=True)
 class Cmt:
-    """One Global CMT solution (a beach ball). Times are naive UTC, centroid time.
+    """One moment-tensor solution (a beach ball). Times are naive UTC, centroid time.
 
-    ``name`` is the GCMT event name (e.g. 202601010153A); its first 12 digits
-    are the centroid time in UTC to the minute. Moment tensor components are
-    in 10**exp dyne-cm, r=up / t=south / p=east as printed by globalcmt.org.
+    ``source`` is where the solution came from: "gcmt" (Global CMT; ``name`` is
+    the GCMT event name, e.g. 202601010153A, whose first 12 digits are the
+    centroid time to the minute) or "usgs" (the USGS moment-tensor product;
+    ``name`` is the USGS event id). ``url`` links to the solution page.
+    Moment tensor components are in 10**exp dyne-cm, r=up / t=south / p=east.
     """
 
     name: str
@@ -79,3 +85,9 @@ class Cmt:
     strike2: float
     dip2: float
     rake2: float
+    source: str = "gcmt"
+    url: str | None = None
+
+    def key(self) -> str:
+        """Primary key in cmt_solutions: the source plus the solution name."""
+        return f"{self.source}:{self.name}"

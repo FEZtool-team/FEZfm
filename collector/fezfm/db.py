@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import json
 import tempfile
+from dataclasses import replace
 from datetime import datetime
 from pathlib import Path
 
@@ -47,7 +48,9 @@ CREATE TABLE IF NOT EXISTS events (
     cmt_mw            DOUBLE,
     cmt_strike        DOUBLE,
     cmt_dip           DOUBLE,
-    cmt_rake          DOUBLE
+    cmt_rake          DOUBLE,
+    cmt_source        VARCHAR,
+    cmt_url           VARCHAR
 );
 CREATE TABLE IF NOT EXISTS cmt_solutions (
     name       VARCHAR PRIMARY KEY,
@@ -60,6 +63,8 @@ CREATE TABLE IF NOT EXISTS cmt_solutions (
     mw         DOUBLE,
     strike1    DOUBLE, dip1 DOUBLE, rake1 DOUBLE,
     strike2    DOUBLE, dip2 DOUBLE, rake2 DOUBLE,
+    source     VARCHAR DEFAULT 'gcmt',
+    url        VARCHAR,
     fetched_at TIMESTAMP NOT NULL
 );
 CREATE TABLE IF NOT EXISTS source_runs (
@@ -77,13 +82,18 @@ ALTER TABLE events ADD COLUMN IF NOT EXISTS cmt_mw DOUBLE;
 ALTER TABLE events ADD COLUMN IF NOT EXISTS cmt_strike DOUBLE;
 ALTER TABLE events ADD COLUMN IF NOT EXISTS cmt_dip DOUBLE;
 ALTER TABLE events ADD COLUMN IF NOT EXISTS cmt_rake DOUBLE;
+-- Mechanisms from more than one source (GCMT and USGS moment tensors).
+ALTER TABLE events ADD COLUMN IF NOT EXISTS cmt_source VARCHAR;
+ALTER TABLE events ADD COLUMN IF NOT EXISTS cmt_url VARCHAR;
+ALTER TABLE cmt_solutions ADD COLUMN IF NOT EXISTS source VARCHAR DEFAULT 'gcmt';
+ALTER TABLE cmt_solutions ADD COLUMN IF NOT EXISTS url VARCHAR;
 """
 
 RAW_COLUMNS = ("source", "source_id", "time_utc", "lat", "lon", "depth_km", "mag", "mag_type", "place", "url")
 
 CMT_COLUMNS = (
     "name", "time_utc", "lat", "lon", "depth_km", "mrr", "mtt", "mpp", "mrt", "mrp", "mtp",
-    "exp", "mw", "strike1", "dip1", "rake1", "strike2", "dip2", "rake2",
+    "exp", "mw", "strike1", "dip1", "rake1", "strike2", "dip2", "rake2", "source", "url",
 )
 
 
@@ -137,6 +147,7 @@ EVENT_TYPES = {
     "sources": "VARCHAR[]", "urls": "VARCHAR[]", "in_iran_region": "BOOLEAN", "fault_zone": "VARCHAR",
     "fault_distance_km": "DOUBLE", "significant": "BOOLEAN", "sequence": "BOOLEAN",
     "cmt_name": "VARCHAR", "cmt_mw": "DOUBLE", "cmt_strike": "DOUBLE", "cmt_dip": "DOUBLE", "cmt_rake": "DOUBLE",
+    "cmt_source": "VARCHAR", "cmt_url": "VARCHAR",
 }
 
 
@@ -180,13 +191,17 @@ def upsert_cmts(con: duckdb.DuckDBPyConnection, cmts: list[Cmt], fetched_at: dat
                 mrr: 'DOUBLE', mtt: 'DOUBLE', mpp: 'DOUBLE', mrt: 'DOUBLE', mrp: 'DOUBLE', mtp: 'DOUBLE',
                 exp: 'INTEGER', mw: 'DOUBLE',
                 strike1: 'DOUBLE', dip1: 'DOUBLE', rake1: 'DOUBLE',
-                strike2: 'DOUBLE', dip2: 'DOUBLE', rake2: 'DOUBLE', fetched_at: 'TIMESTAMP'
+                strike2: 'DOUBLE', dip2: 'DOUBLE', rake2: 'DOUBLE', source: 'VARCHAR', url: 'VARCHAR',
+                fetched_at: 'TIMESTAMP'
             }})
             """,
             [tmp],
         )
+        # Every stored row has a source; rows written before this column existed
+        # are GCMT solutions.
+        con.execute("UPDATE incoming_cmt SET source = 'gcmt' WHERE source IS NULL")
         n_new = con.execute(
-            "SELECT count(*) FROM incoming_cmt i ANTI JOIN cmt_solutions c USING (name)"
+            "SELECT count(*) FROM incoming_cmt i ANTI JOIN cmt_solutions c USING (source, name)"
         ).fetchone()[0]
         con.execute("INSERT OR REPLACE INTO cmt_solutions BY NAME SELECT * FROM incoming_cmt")
         con.execute("DROP TABLE incoming_cmt")
@@ -202,16 +217,18 @@ def cmts_since(con: duckdb.DuckDBPyConnection, since: datetime | None) -> list[C
         sql += " WHERE time_utc >= ?"
         params.append(since)
     sql += " ORDER BY time_utc"
-    return [Cmt(*row) for row in con.execute(sql, params).fetchall()]
+    rows = [Cmt(*row) for row in con.execute(sql, params).fetchall()]
+    return [replace(c, source=c.source or "gcmt") for c in rows]
 
 
 def update_event_cmts(con: duckdb.DuckDBPyConnection, matches: list[tuple[str, Cmt]]) -> int:
-    """Set the matched CMT columns on events. Returns how many rows changed."""
+    """Set the matched mechanism columns on events. Returns how many rows changed."""
     if not matches:
         return 0
     con.executemany(
-        "UPDATE events SET cmt_name = ?, cmt_mw = ?, cmt_strike = ?, cmt_dip = ?, cmt_rake = ? WHERE event_id = ?",
-        [(c.name, c.mw, c.strike1, c.dip1, c.rake1, eid) for eid, c in matches],
+        "UPDATE events SET cmt_name = ?, cmt_mw = ?, cmt_strike = ?, cmt_dip = ?, cmt_rake = ?, "
+        "cmt_source = ?, cmt_url = ? WHERE event_id = ?",
+        [(c.name, c.mw, c.strike1, c.dip1, c.rake1, c.source, c.url, eid) for eid, c in matches],
     )
     return len(matches)
 
