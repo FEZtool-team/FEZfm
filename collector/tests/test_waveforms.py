@@ -8,8 +8,8 @@ from fezfm.sources import iso
 
 STATION_TEXT = """#Network | Station | Location | Channel | Latitude | Longitude | Elevation | Depth | Azimuth | Dip | SensorDescription | Scale | ScaleFreq | ScaleUnits | SampleRate | StartTime | EndTime
 GE|MALT||BHZ|38.3134|38.4273|1120.0|0.0|0.0|-90.0|Streckeisen STS-2|5.9619E8|0.02|M/S|20.0|2000-05-26T00:00:00.0000|
-GE|MALT||BHN|38.3134|38.4273|1120.0|0.0|0.0|0.0|Streckeisen STS-2|6.4482E8|0.02|M/S|20.0|2000-05-26T00:00:00.0000|
-GE|MALT|10|HHE|38.3134|38.4273|1120.0|0.0|90.0|0.0|Streckeisen STS-2|6.0309E8|0.02|M/S|100.0|2000-05-26T00:00:00.0000|
+GE|MALT||BHN|38.3134|38.4273|1120.0|0.0|0.0|0.0|Streckeisen STS-2|6.4482E8|0.02|M/S|20.0|2000-05-26T00:00:00.0000||
+GE|MALT|10|HHE|38.3134|38.4273|1120.0|0.0|90.0|0.0|Streckeisen STS-2|6.0309E8|0.02|M/S|100.0|2000-05-26T00:00:00.0000||
 IU|ANTO||BHZ|39.8689|32.7934|883.0|0.0|0.0|-90.0|Streckeisen STS-1|1.0E9|0.02|M/S|20.0|1990-01-01T00:00:00.0000|
 """
 
@@ -73,13 +73,16 @@ def test_event_lookup(con):
 def _client():
     seen = {}
 
+    # The document only: `get()` retries gateway errors (404 included) with a 5 s and 20 s wait.
     def handler(request: httpx.Request) -> httpx.Response:
-        if request.url.host == "service.iris.edu" and "/station/" in request.url.path:
+        if "/station/" in request.url.path:
             seen["station"] = dict(request.url.params)
             return httpx.Response(200, text=STATION_TEXT)
         p = dict(request.url.params)
         key = (p["net"], p["sta"], p["loc"], p["cha"])
-        seen.setdefault("dataselect", []).append(dict(request.url.params))
+        if key not in seen.setdefault("keys", set()):
+            seen["keys"].add(key)
+            seen.setdefault("dataselect", []).append(dict(request.url.params))
         if key == ("GE", "MALT", "--", "BHZ"):
             return httpx.Response(200, content=b"\x00" * 8)
         if key == ("GE", "MALT", "--", "BHN"):
@@ -135,3 +138,34 @@ def test_max_stations_cap(con, tmp_path):
     manifest = waveforms.download(con, "usgs:test1", tmp_path, max_stations=1, client=client)
     assert manifest["streams"] == 3  # only the first station's channels are fetched
     assert all(r["sta"] == "MALT" for r in manifest["files"])
+
+
+def test_plot_event_stacks_station_plots(monkeypatch):
+    png = b"\x89PNG\r\n\x1a\n" + b"x" * 10
+    calls = []
+
+    def fake_get(client, url, params, waits=None):
+        calls.append(params)
+
+        class R:
+            status_code = 200
+            content = png
+        return R()
+
+    stations = [{"net": "GE", "sta": "MALT", "lat": 38.3, "lon": 38.4, "elev_m": 0.0}]
+    streams = [{"net": "GE", "sta": "MALT", "loc": "--", "cha": "BHZ"}]
+    monkeypatch.setattr(waveforms, "fetch_stations", lambda *a, **k: (stations, streams, ""))
+    monkeypatch.setattr(waveforms, "get", fake_get)
+    monkeypatch.setattr(waveforms, "_stack_png", lambda imgs: imgs[0])
+    out = waveforms.plot_event(EVENT)
+    assert out == png
+    assert calls == [{"net": "GE", "sta": "MALT", "loc": "--", "cha": "BHZ",
+                      "starttime": "2026-11-30T13:35:01", "endtime": "2026-11-30T13:46:01"}]
+
+
+def test_plot_event_without_stations_is_none(monkeypatch):
+    def no_stations(*a, **k):
+        return [], [], ""
+
+    monkeypatch.setattr(waveforms, "fetch_stations", no_stations)
+    assert waveforms.plot_event(EVENT) is None
