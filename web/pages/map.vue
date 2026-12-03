@@ -6,7 +6,7 @@
     <div class="glass absolute right-3 top-14 z-[500] max-w-[calc(100%-1.5rem)] space-y-3 rounded-lg p-3 sm:right-14 sm:top-3">
       <QuakeFilters more />
       <p class="text-xs text-fez-400">
-        {{ filtered.length }} events shown. Select a circle for details.
+        {{ filtered.length }} events shown. Select a marker for details.
       </p>
     </div>
   </div>
@@ -18,6 +18,6 @@ usePageSeo({
   path: "/map/",
   title: "Earthquake map of Iran and the world | FEZfm",
   description:
-    "Map of recent earthquakes from USGS and EMSC with Iran's monitored fault zones, active faults and plate boundaries. Filter by magnitude, depth and country.",
+    "Map of recent earthquakes from USGS, EMSC and ISC with Iran's monitored fault zones, active faults and plate boundaries. Filter by magnitude, depth and country.",
 });
 </script>

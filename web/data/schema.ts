@@ -22,7 +22,7 @@ export const website = (site: string) => ({
   name: "FEZfm",
   url: `${site}/`,
   inLanguage: "en",
-  description: "Earthquake and fault-zone monitor: USGS and EMSC reports for Iran and worldwide, merged every 30 minutes.",
+  description: "Earthquake and fault-zone monitor: USGS, EMSC and ISC reports for Iran and worldwide, merged every 30 minutes.",
   publisher: org,
   about: { "@id": APP_ID },
 });
@@ -38,6 +38,7 @@ const catalog = (name: string, url: string, publisher: string, alternateName: st
 export const SOURCES = {
   usgs: catalog("USGS FDSN event service", "https://earthquake.usgs.gov/fdsnws/event/1/", "United States Geological Survey", "USGS"),
   emsc: catalog("EMSC FDSN event service", "https://www.seismicportal.eu/fdsnws/event/1/", "European-Mediterranean Seismological Centre", "EMSC"),
+  isc: catalog("ISC Bulletin", "https://www.isc.ac.uk/fdsnws/event/1/", "International Seismological Centre", "ISC"),
   irsc: catalog("IRSC bulletin", "http://irsc.ut.ac.ir/", "Iranian Seismological Center, Institute of Geophysics, University of Tehran", "IRSC"),
 };
 
@@ -64,15 +65,15 @@ export const download = (contentUrl: string, name: string) => ({
 });
 
 /** Properties every FEZfm dataset shares. No license is stated until the data terms are decided. */
-export const datasetBase = (sources: (keyof typeof SOURCES)[] = ["usgs", "emsc"]) => ({
+export const datasetBase = (sources: (keyof typeof SOURCES)[] = ["usgs", "emsc", "isc"]) => ({
   creator: org,
   publisher: org,
   isAccessibleForFree: true,
   inLanguage: "en",
-  keywords: ["earthquakes", "seismology", "Iran", "USGS", "EMSC"],
+  keywords: ["earthquakes", "seismology", "Iran", "USGS", "EMSC", "ISC"],
   isBasedOn: sources.map((s) => SOURCES[s]),
   spatialCoverage,
-  creditText: "USGS, EMSC, IRSC (University of Tehran) for earlier events, and FEZfm",
+  creditText: "USGS, EMSC, ISC, IRSC (University of Tehran) for earlier events, and FEZfm",
 });
 
 export const breadcrumbs = (site: string, trail: { name: string; path: string }[]) => ({

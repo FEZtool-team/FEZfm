@@ -9,7 +9,7 @@ from pathlib import Path
 
 import duckdb
 
-from .model import Report
+from .model import Cmt, Report
 
 SCHEMA = """
 CREATE TABLE IF NOT EXISTS raw_events (
@@ -42,7 +42,25 @@ CREATE TABLE IF NOT EXISTS events (
     fault_zone        VARCHAR,
     fault_distance_km DOUBLE,
     significant       BOOLEAN NOT NULL,
-    sequence          BOOLEAN NOT NULL
+    sequence          BOOLEAN NOT NULL,
+    cmt_name          VARCHAR,
+    cmt_mw            DOUBLE,
+    cmt_strike        DOUBLE,
+    cmt_dip           DOUBLE,
+    cmt_rake          DOUBLE
+);
+CREATE TABLE IF NOT EXISTS cmt_solutions (
+    name       VARCHAR PRIMARY KEY,
+    time_utc   TIMESTAMP NOT NULL,
+    lat        DOUBLE NOT NULL,
+    lon        DOUBLE NOT NULL,
+    depth_km   DOUBLE,
+    mrr        DOUBLE, mtt DOUBLE, mpp DOUBLE, mrt DOUBLE, mrp DOUBLE, mtp DOUBLE,
+    exp        INTEGER NOT NULL,
+    mw         DOUBLE,
+    strike1    DOUBLE, dip1 DOUBLE, rake1 DOUBLE,
+    strike2    DOUBLE, dip2 DOUBLE, rake2 DOUBLE,
+    fetched_at TIMESTAMP NOT NULL
 );
 CREATE TABLE IF NOT EXISTS source_runs (
     source       VARCHAR NOT NULL,
@@ -53,9 +71,20 @@ CREATE TABLE IF NOT EXISTS source_runs (
     n_new        INTEGER NOT NULL,
     error        VARCHAR
 );
+-- Migration for databases created before the GCMT columns existed.
+ALTER TABLE events ADD COLUMN IF NOT EXISTS cmt_name VARCHAR;
+ALTER TABLE events ADD COLUMN IF NOT EXISTS cmt_mw DOUBLE;
+ALTER TABLE events ADD COLUMN IF NOT EXISTS cmt_strike DOUBLE;
+ALTER TABLE events ADD COLUMN IF NOT EXISTS cmt_dip DOUBLE;
+ALTER TABLE events ADD COLUMN IF NOT EXISTS cmt_rake DOUBLE;
 """
 
 RAW_COLUMNS = ("source", "source_id", "time_utc", "lat", "lon", "depth_km", "mag", "mag_type", "place", "url")
+
+CMT_COLUMNS = (
+    "name", "time_utc", "lat", "lon", "depth_km", "mrr", "mtt", "mpp", "mrt", "mrp", "mtp",
+    "exp", "mw", "strike1", "dip1", "rake1", "strike2", "dip2", "rake2",
+)
 
 
 def connect(path: str | Path) -> duckdb.DuckDBPyConnection:
@@ -107,6 +136,7 @@ EVENT_TYPES = {
     "mag": "DOUBLE", "mag_type": "VARCHAR", "place": "VARCHAR", "preferred_source": "VARCHAR",
     "sources": "VARCHAR[]", "urls": "VARCHAR[]", "in_iran_region": "BOOLEAN", "fault_zone": "VARCHAR",
     "fault_distance_km": "DOUBLE", "significant": "BOOLEAN", "sequence": "BOOLEAN",
+    "cmt_name": "VARCHAR", "cmt_mw": "DOUBLE", "cmt_strike": "DOUBLE", "cmt_dip": "DOUBLE", "cmt_rake": "DOUBLE",
 }
 
 
@@ -127,6 +157,63 @@ def insert_events(con: duckdb.DuckDBPyConnection, rows: list[dict]) -> None:
         )
     finally:
         Path(tmp).unlink(missing_ok=True)
+
+
+def upsert_cmts(con: duckdb.DuckDBPyConnection, cmts: list[Cmt], fetched_at: datetime) -> int:
+    """Insert or update CMT solutions; returns how many names are new."""
+    if not cmts:
+        return 0
+    rows = {c.name: c for c in cmts}
+    with tempfile.NamedTemporaryFile("w", suffix=".jsonl", delete=False) as fh:
+        for c in rows.values():
+            rec = {k: getattr(c, k) for k in CMT_COLUMNS}
+            rec["time_utc"] = c.time_utc.isoformat(sep=" ")
+            rec["fetched_at"] = fetched_at.isoformat(sep=" ")
+            fh.write(json.dumps(rec) + "\n")
+        tmp = fh.name
+    try:
+        con.execute(
+            f"""
+            CREATE OR REPLACE TEMP TABLE incoming_cmt AS
+            SELECT * FROM read_json(?, format='newline_delimited', columns={{
+                name: 'VARCHAR', time_utc: 'TIMESTAMP', lat: 'DOUBLE', lon: 'DOUBLE', depth_km: 'DOUBLE',
+                mrr: 'DOUBLE', mtt: 'DOUBLE', mpp: 'DOUBLE', mrt: 'DOUBLE', mrp: 'DOUBLE', mtp: 'DOUBLE',
+                exp: 'INTEGER', mw: 'DOUBLE',
+                strike1: 'DOUBLE', dip1: 'DOUBLE', rake1: 'DOUBLE',
+                strike2: 'DOUBLE', dip2: 'DOUBLE', rake2: 'DOUBLE', fetched_at: 'TIMESTAMP'
+            }})
+            """,
+            [tmp],
+        )
+        n_new = con.execute(
+            "SELECT count(*) FROM incoming_cmt i ANTI JOIN cmt_solutions c USING (name)"
+        ).fetchone()[0]
+        con.execute("INSERT OR REPLACE INTO cmt_solutions BY NAME SELECT * FROM incoming_cmt")
+        con.execute("DROP TABLE incoming_cmt")
+    finally:
+        Path(tmp).unlink(missing_ok=True)
+    return int(n_new)
+
+
+def cmts_since(con: duckdb.DuckDBPyConnection, since: datetime | None) -> list[Cmt]:
+    sql = f"SELECT {', '.join(CMT_COLUMNS)} FROM cmt_solutions"
+    params: list = []
+    if since is not None:
+        sql += " WHERE time_utc >= ?"
+        params.append(since)
+    sql += " ORDER BY time_utc"
+    return [Cmt(*row) for row in con.execute(sql, params).fetchall()]
+
+
+def update_event_cmts(con: duckdb.DuckDBPyConnection, matches: list[tuple[str, Cmt]]) -> int:
+    """Set the matched CMT columns on events. Returns how many rows changed."""
+    if not matches:
+        return 0
+    con.executemany(
+        "UPDATE events SET cmt_name = ?, cmt_mw = ?, cmt_strike = ?, cmt_dip = ?, cmt_rake = ? WHERE event_id = ?",
+        [(c.name, c.mw, c.strike1, c.dip1, c.rake1, eid) for eid, c in matches],
+    )
+    return len(matches)
 
 
 def log_run(

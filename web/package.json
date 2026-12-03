@@ -20,6 +20,9 @@
   "devDependencies": {
     "@iconify/json": "^2.2.279",
     "@nuxtjs/tailwindcss": "^6.12.2",
-    "@types/leaflet": "^1.9.20"
+    "@types/leaflet": "^1.9.20",
+    "@types/node": "^26.6.11",
+    "typescript": "^6.0.3",
+    "vue-tsc": "^3.3.14"
   }
 }

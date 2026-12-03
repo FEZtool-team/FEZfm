@@ -24,6 +24,20 @@
         </dd>
       </div>
       <div>
+        <dt class="text-fez-100">ISC, International Seismological Centre</dt>
+        <dd class="paragraph">
+          The reviewed ISC Bulletin (recent events unreviewed) at isc.ac.uk. Entries arrive over weeks, so ISC is
+          collected over a wider window and merged with the same rules.
+        </dd>
+      </div>
+      <div>
+        <dt class="text-fez-100">GCMT, Global Centroid-Moment-Tensor project</dt>
+        <dd class="paragraph">
+          Moment-tensor solutions from globalcmt.org, matched to the merged events (150 s, distance window growing
+          with magnitude). Matched events show a beach ball on the map and link to the GCMT solution.
+        </dd>
+      </div>
+      <div>
         <dt class="text-fez-100">IRSC, Iranian Seismological Center, Institute of Geophysics, University of Tehran</dt>
         <dd class="paragraph">
           The national network bulletin for Iran, magnitude 2.5 and above. Not collected at the moment: irsc.ut.ac.ir
@@ -39,10 +53,11 @@
       <li>Reports are stored in a DuckDB database, one row per source and event.</li>
       <li>
         Reports from different sources are merged into one event when they are within 45 seconds, 80 km and one
-        magnitude unit of each other. USGS is preferred, then EMSC; inside the Iran region an earlier IRSC solution comes first.
+        magnitude unit of each other. In the Iran region the priority is IRSC, USGS, EMSC, ISC; worldwide USGS, EMSC, ISC, IRSC.
       </li>
       <li>Each event is tagged with its country, or the nearest country within about 150 km for offshore events.</li>
       <li>Each event is checked against the monitored fault zones and flagged as significant or part of an active sequence.</li>
+      <li>GCMT focal mechanisms are matched to the events; the news reports and the statistics (Gutenberg-Richter, Omori) are computed from the merged catalogue.</li>
       <li>The site, the feed and the download files are rebuilt and published to GitHub Pages.</li>
     </ol>
 
@@ -91,7 +106,7 @@ usePageSeo({
   path: "/about/",
   title: "Sources and method: how FEZfm merges earthquake reports | FEZfm",
   description:
-    "How FEZfm merges USGS and EMSC earthquake reports every 30 minutes, tags fault zones in Iran and flags significant events and active sequences.",
+    "How FEZfm merges USGS, EMSC and ISC earthquake reports every 30 minutes, tags fault zones in Iran and flags significant events and active sequences.",
 });
 useJsonLd(() => [
   organization,
@@ -100,7 +115,7 @@ useJsonLd(() => [
     "@id": `${site}/about/#feed`,
     name: "FEZfm earthquake feed",
     description:
-      "The last 7 days of earthquakes in Iran and worldwide, merged from USGS and EMSC reports and rebuilt every 30 minutes, with fault-zone, significant and active-sequence flags.",
+      "The last 7 days of earthquakes in Iran and worldwide, merged from USGS, EMSC and ISC reports and rebuilt every 30 minutes, with fault-zone, significant and active-sequence flags.",
     url: `${site}/`,
     ...(meta.value ? { dateModified: meta.value.generatedAt } : {}),
     ...datasetBase(),

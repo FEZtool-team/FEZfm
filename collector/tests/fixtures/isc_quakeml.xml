@@ -1,0 +1,124 @@
+<?xml version="1.0" encoding="UTF-8"?>
+
+<q:quakeml xmlns:q="http://quakeml.org/xmlns/quakeml/1.2" xmlns="http://quakeml.org/xmlns/bed/1.2">
+  <eventParameters publicID="smi:ISC/bulletin">
+    <creationInfo>
+      <agencyID>ISC</agencyID>
+      <creationTime>2026-12-03T13:04:00</creationTime>
+    </creationInfo>
+    <description>ISC Bulletin</description>
+    <comment>
+      <text>Data on or after 2024/12/01 have not been reviewed by the ISC.ISS station arrival data for years 1960 to 1963 have been provided by Antonio VillaseÃ±or. (Antonio VillaseÃ±or and E. Robert Engdahl, Systematic Relocation of Early Instrumental Seismicity: Earthquakes in the International Seismological Summary for 1960â1963, Bull. Seism. Soc Am., 97, 1820â1832, 2007). </text>
+    </comment>
+    <event publicID="smi:ISC/evid=645638550">
+      <preferredOriginID>smi:ISC/origid=639444497</preferredOriginID>
+      <description>
+        <text>Turkey</text>
+        <type>Flinn-Engdahl region</type>
+      </description>
+      <type>earthquake</type>
+      <typeCertainty>known</typeCertainty>
+      <comment>
+        <text>Event not reviewed by the ISC</text>
+      </comment>
+      <creationInfo>
+        <agencyID>ISC</agencyID>
+        <author>ISC</author>
+      </creationInfo>
+      <origin publicID="smi:ISC/origid=639444497">
+        <time>
+          <value>2026-01-01T00:01:02.40Z</value>
+        </time>
+        <latitude>
+          <value>37.4367</value>
+        </latitude>
+        <longitude>
+          <value>37.0157</value>
+        </longitude>
+        <depth>
+          <value>5400.0</value>
+        </depth>
+        <quality>
+          <usedPhaseCount>16</usedPhaseCount>
+          <associatedStationCount>13</associatedStationCount>
+          <standardError>0.1300</standardError>
+          <azimuthalGap>63.000</azimuthalGap>
+          <minimumDistance>0.120</minimumDistance>
+          <maximumDistance>1.690</maximumDistance>
+        </quality>
+        <creationInfo>
+          <author>ISK</author>
+          <agencyID>ISK</agencyID>
+        </creationInfo>
+      </origin>
+      <magnitude publicID="smi:ISC/magid=648524400">
+        <mag>
+          <value>1.50</value>
+          <uncertainty>0.15</uncertainty>
+        </mag>
+        <type>ML</type>
+        <originID>smi:ISC/origid=639444497</originID>
+        <stationCount>13</stationCount>
+        <creationInfo>
+          <author>ISK</author>
+        </creationInfo>
+      </magnitude>
+      <preferredMagnitudeID>smi:ISC/magid=648524400</preferredMagnitudeID>
+    </event>
+    <event publicID="smi:ISC/evid=645638551">
+      <preferredOriginID>smi:ISC/origid=639444498</preferredOriginID>
+      <description>
+        <text>Turkey</text>
+        <type>Flinn-Engdahl region</type>
+      </description>
+      <type>earthquake</type>
+      <typeCertainty>known</typeCertainty>
+      <comment>
+        <text>Event not reviewed by the ISC</text>
+      </comment>
+      <creationInfo>
+        <agencyID>ISC</agencyID>
+        <author>ISC</author>
+      </creationInfo>
+      <origin publicID="smi:ISC/origid=639444498">
+        <time>
+          <value>2026-01-01T00:01:22.60Z</value>
+        </time>
+        <latitude>
+          <value>39.1553</value>
+        </latitude>
+        <longitude>
+          <value>28.2747</value>
+        </longitude>
+        <depth>
+          <value>13100.0</value>
+        </depth>
+        <quality>
+          <usedPhaseCount>25</usedPhaseCount>
+          <associatedStationCount>20</associatedStationCount>
+          <standardError>0.2200</standardError>
+          <azimuthalGap>55.000</azimuthalGap>
+          <minimumDistance>0.260</minimumDistance>
+          <maximumDistance>1.430</maximumDistance>
+        </quality>
+        <creationInfo>
+          <author>ISK</author>
+          <agencyID>ISK</agencyID>
+        </creationInfo>
+      </origin>
+      <magnitude publicID="smi:ISC/magid=648524401">
+        <mag>
+          <value>2.60</value>
+          <uncertainty>0.27</uncertainty>
+        </mag>
+        <type>ML</type>
+        <originID>smi:ISC/origid=639444498</originID>
+        <stationCount>20</stationCount>
+        <creationInfo>
+          <author>ISK</author>
+        </creationInfo>
+      </magnitude>
+      <preferredMagnitudeID>smi:ISC/magid=648524401</preferredMagnitudeID>
+    </event>
+  </eventParameters>
+</q:quakeml>

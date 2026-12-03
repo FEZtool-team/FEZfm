@@ -21,6 +21,16 @@ const archiveRoutes = () => {
   }
 };
 
+/** Month report routes from the news index, if the collector has exported one. */
+const newsRoutes = () => {
+  try {
+    const index = JSON.parse(readFileSync(`${dataDir}/news/index.json`, "utf8"));
+    return index.months.map((m: { month: string }) => `/news/${m.month}/`);
+  } catch {
+    return [];
+  }
+};
+
 const siteTitle = "FEZfm: earthquake and fault-zone monitor";
 
 // Tailwind color scale backed by the RGB-channel CSS variables in main.css.
@@ -135,7 +145,7 @@ export default defineNuxtConfig({
     preset: "github-pages",
     prerender: {
       crawlLinks: true,
-      routes: ["/", "/map/", "/archive/", "/downloads/", "/about/", "/sitemap.xml", ...archiveRoutes()],
+      routes: ["/", "/map/", "/news/", "/stats/", "/archive/", "/downloads/", "/about/", "/sitemap.xml", ...archiveRoutes(), ...newsRoutes()],
       // Data files are copied from public/ as-is; the crawler must not treat them as pages.
       // Month pages link to /archive/?month=…, which is the same page as /archive/.
       ignore: ["/data/", "/layers/", "/FEZfm/data/", "/FEZfm/layers/", "/archive/?"],

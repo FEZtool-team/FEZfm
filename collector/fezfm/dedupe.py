@@ -17,14 +17,14 @@ from datetime import datetime, timedelta
 
 from . import faults
 from .geo import haversine_km
-from .model import Report, in_iran_region
+from .model import Cmt, Report, in_iran_region
 
 MAX_DT = timedelta(seconds=45)
 MAX_KM = 80.0
 MAX_DMAG = 1.0
 
-PRIORITY_REGION = ("irsc", "usgs", "emsc")
-PRIORITY_WORLD = ("usgs", "emsc", "irsc")
+PRIORITY_REGION = ("irsc", "usgs", "emsc", "isc")
+PRIORITY_WORLD = ("usgs", "emsc", "isc", "irsc")
 
 # "Significant": M5+ anywhere, or M4+ in the Iran region.
 SIG_WORLD = 5.0
@@ -36,6 +36,13 @@ SIG_REGION = 4.0
 SEQ_N = 5
 SEQ_KM = 25.0
 SEQ_WINDOW = timedelta(hours=6)
+
+# A CMT solution matches an event when the centroid (its time and location)
+# and Mw are consistent with the preferred report. Centroid time lags the
+# origin by seconds to minutes, and for the largest events the centroid can
+# sit well away from the epicentre, so the distance cap grows with magnitude.
+CMT_MAX_DT = timedelta(seconds=150)
+CMT_BASE_KM = 80.0
 
 
 @dataclass
@@ -99,14 +106,61 @@ def _display_place(e: Event) -> str | None:
     return None
 
 
-def to_rows(events: list[Event]) -> list[dict]:
+def match_cmts_by(keys: list[tuple[datetime, float, float, float | None]], cmts: list[Cmt]) -> list[tuple[int, Cmt]]:
+    """Best CMT per (time, lat, lon, mag) key, one-to-one, within the centroid windows.
+
+    Keys and CMTs are both walked in time order, so each key only looks at the
+    few solutions near its origin time. The score is the time offset plus the
+    epicentre-centroid distance, each normalised by its cap.
+    """
+    pairs: list[tuple[int, Cmt]] = []
+    cmts = sorted(cmts, key=lambda c: c.time_utc)
+    if not cmts:
+        return pairs
+    order = sorted(range(len(keys)), key=lambda i: keys[i][0])
+    used: set[str] = set()
+    lo = 0
+    for i in order:
+        t, lat, lon, mag = keys[i]
+        while lo < len(cmts) and cmts[lo].time_utc < t - CMT_MAX_DT:
+            lo += 1
+        best: tuple[float, Cmt] | None = None
+        hi = lo
+        while hi < len(cmts) and cmts[hi].time_utc <= t + CMT_MAX_DT:
+            c = cmts[hi]
+            hi += 1
+            if c.name in used:
+                continue
+            km = haversine_km(lat, lon, c.lat, c.lon)
+            cap = CMT_BASE_KM + max(0.0, (mag or 6.5) - 6.5) * 20.0
+            if km > cap:
+                continue
+            if mag is not None and abs(c.mw - mag) > MAX_DMAG:
+                continue
+            score = abs((c.time_utc - t).total_seconds()) / CMT_MAX_DT.total_seconds() + km / cap
+            if best is None or score < best[0]:
+                best = (score, c)
+        if best is not None:
+            used.add(best[1].name)
+            pairs.append((i, best[1]))
+    return pairs
+
+
+def match_cmts(events: list[Event], cmts: list[Cmt]) -> list[tuple[int, Cmt]]:
+    keys = [(e.preferred.time_utc, e.preferred.lat, e.preferred.lon, e.preferred.mag) for e in events]
+    return match_cmts_by(keys, cmts)
+
+
+def to_rows(events: list[Event], cmts: list[Cmt] | None = None) -> list[dict]:
     zones = faults.load_zones()
+    matched = dict(match_cmts(events, cmts or []))
     rows = []
-    for e in events:
+    for i, e in enumerate(events):
         p = e.preferred
         region = in_iran_region(p.lat, p.lon)
         zone, dist = faults.tag(p.lat, p.lon, zones) if region else (None, None)
         ordered = sorted(e.reports, key=lambda r: (r is not p, r.source))
+        c = matched.get(i)
         rows.append(
             {
                 "event_id": f"{p.source}:{p.source_id}",
@@ -125,6 +179,11 @@ def to_rows(events: list[Event]) -> list[dict]:
                 "fault_distance_km": dist,
                 "significant": p.mag is not None and p.mag >= (SIG_REGION if region else SIG_WORLD),
                 "sequence": False,
+                "cmt_name": c.name if c else None,
+                "cmt_mw": c.mw if c else None,
+                "cmt_strike": c.strike1 if c else None,
+                "cmt_dip": c.dip1 if c else None,
+                "cmt_rake": c.rake1 if c else None,
             }
         )
     mark_sequences(rows)

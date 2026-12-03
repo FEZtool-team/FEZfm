@@ -4,7 +4,9 @@ from __future__ import annotations
 
 from datetime import datetime
 
-SOURCE_LABELS = {"irsc": "IRSC", "usgs": "USGS", "emsc": "EMSC"}
+from . import beachball
+
+SOURCE_LABELS = {"irsc": "IRSC", "usgs": "USGS", "emsc": "EMSC", "isc": "ISC"}
 
 
 def z(dt: datetime) -> str:
@@ -35,7 +37,7 @@ def summary(ev: dict) -> str:
 
 def item(ev: dict) -> dict:
     """Compact JSON record consumed by the web app."""
-    return {
+    out = {
         "id": ev["event_id"],
         "t": z(ev["time_utc"]),
         "lat": round(ev["lat"], 3),
@@ -54,6 +56,17 @@ def item(ev: dict) -> dict:
         "sig": ev["significant"],
         "sequence": ev["sequence"],
     }
+    if ev.get("cmt_name"):
+        out["cmt"] = {
+            "name": ev["cmt_name"],
+            "mw": None if ev["cmt_mw"] is None else round(ev["cmt_mw"], 2),
+            "strike": None if ev["cmt_strike"] is None else round(ev["cmt_strike"], 1),
+            "dip": None if ev["cmt_dip"] is None else round(ev["cmt_dip"], 1),
+            "rake": None if ev["cmt_rake"] is None else round(ev["cmt_rake"], 1),
+            "beachball": f"beachballs/{ev['cmt_name']}.svg",
+            "url": beachball.GCMT_URL.format(name=ev["cmt_name"]),
+        }
+    return out
 
 
 def notable(ev: dict) -> bool:

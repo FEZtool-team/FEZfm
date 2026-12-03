@@ -311,3 +311,14 @@ input[type="number"] {
 .fezfm-quake-tip::before {
   display: none;
 }
+.fezfm-beachball {
+  cursor: pointer;
+}
+.fezfm-beachball img {
+  display: block;
+  border-radius: 50%;
+  filter: drop-shadow(0 1px 3px rgba(0, 0, 0, 0.6));
+}
+.fezfm-beachball--selected img {
+  box-shadow: 0 0 0 2px rgb(var(--fez-50)), 0 0 8px rgba(0, 0, 0, 0.5);
+}

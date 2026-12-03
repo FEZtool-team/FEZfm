@@ -1,6 +1,6 @@
 // sitemap.xml, prerendered next to the pages (see nitro.prerender.routes).
-// The static pages plus one page per archive month, read from the files
-// `fezfm export` wrote to public/data.
+// The static pages plus one page per archive month and news month, read from
+// the files `fezfm export` wrote to public/data.
 import { readFile } from "node:fs/promises";
 
 interface MonthInfo {
@@ -28,11 +28,14 @@ export default defineEventHandler(async (event) => {
   const site = pub.siteUrl;
   const latest = await readJson(`${dataDir}/latest.json`);
   const archive = await readJson(`${dataDir}/archive/index.json`);
+  const news = await readJson(`${dataDir}/news/index.json`);
   const updated: string | undefined = latest?.generated_at;
 
   const urls: { path: string; lastmod?: string }[] = [
     { path: "/", lastmod: updated },
     { path: "/map/", lastmod: updated },
+    { path: "/news/", lastmod: news?.generated_at },
+    { path: "/stats/", lastmod: updated },
     { path: "/archive/", lastmod: archive?.generated_at },
     { path: "/downloads/", lastmod: updated },
     { path: "/about/" },
@@ -44,6 +47,14 @@ export default defineEventHandler(async (event) => {
     const generated = Date.parse(archive.generated_at);
     const lastmod = new Date(Math.min(settled, generated)).toISOString().replace(/\.\d{3}Z$/, "Z");
     urls.push({ path: `/archive/${m.month}/`, lastmod });
+  }
+  for (const m of (news?.months ?? []) as MonthInfo[]) {
+    if (m.events < MIN_INDEXED_EVENTS) continue;
+    const [y, mo] = m.month.split("-").map(Number);
+    const settled = Date.UTC(y, mo, 1) + SETTLE_MS;
+    const generated = Date.parse(news.generated_at);
+    const lastmod = new Date(Math.min(settled, generated)).toISOString().replace(/\.\d{3}Z$/, "Z");
+    urls.push({ path: `/news/${m.month}/`, lastmod });
   }
 
   const body = urls

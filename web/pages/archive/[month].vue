@@ -87,7 +87,7 @@
     </nav>
 
     <p class="mt-8 text-xs text-fez-500">
-      Times are UTC. Events are merged from USGS and EMSC reports<template v-if="summary?.sources.includes('irsc')">, and IRSC
+      Times are UTC. Events are merged from USGS, EMSC and ISC reports<template v-if="summary?.sources.includes('irsc')">, and IRSC
       for events collected earlier</template>. All events in Iran and adjacent areas are kept; elsewhere M2.5 and above.
       See <NuxtLink to="/about" class="underline decoration-fez-600 underline-offset-4 hover:text-fez-50">sources and method</NuxtLink>.
     </p>
@@ -151,7 +151,7 @@ const stats = computed(() => {
 
 const description = computed(() => {
   const s = summary.value;
-  if (!s) return `Earthquakes in Iran and worldwide in ${label}, from USGS and EMSC.`;
+  if (!s) return `Earthquakes in Iran and worldwide in ${label}, from USGS, EMSC and ISC.`;
   const largest = s.largest ? ` Largest: ${mag(s.largest)}, ${s.largest.place || "unnamed location"}.` : "";
   return `${fmt(s.events)} earthquakes in ${label}${ongoing ? " so far" : ""}: ${fmt(s.region)} in Iran and adjacent areas, ${fmt(s.significant)} significant.${largest}`;
 });

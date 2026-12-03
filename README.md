@@ -2,36 +2,84 @@
 
 Fault and geohazard monitoring, part of [FEZtool](https://feztool.com/). Live at **[fezfm.feztool.com](https://fezfm.feztool.com/)**; overview at [feztool.com/fezfm](https://feztool.com/fezfm/).
 
-FEZfm v1 is an earthquake monitor. Every 30 minutes it collects reports from USGS and EMSC, merges them, stores them in DuckDB, and publishes a feed, a map and downloadable data to GitHub Pages. It needs no server.
+FEZfm v1 is an earthquake monitor. Every 30 minutes it collects reports from USGS, EMSC and the ISC Bulletin, merges them, stores them in DuckDB, and publishes a feed, a map with GCMT focal-mechanism beach balls, monthly news reports, statistical seismology (Gutenberg-Richter and Omori fits) and downloadable data to GitHub Pages. It needs no server.
 
 | Source | Coverage | How |
 |---|---|---|
 | USGS | Worldwide | FDSN event service |
 | EMSC | Worldwide; also relays Iranian agencies | FDSN event service at seismicportal.eu |
+| ISC | Worldwide, reviewed bulletin (recent events unreviewed) | FDSN event service at isc.ac.uk |
+| GCMT | Worldwide, M5+ solutions | Global CMT catalog; matched to events for the beach balls |
 | IRSC, Iranian Seismological Center (University of Tehran) | Iran and adjacent areas, M2.5+ | Off by default, see below |
 
-All events in Iran and adjacent areas are kept; elsewhere M2.5 and above. Each event is tagged with its country (or the nearest one within about 150 km offshore) for the site's country filter.
+All events in Iran and adjacent areas are kept; elsewhere M2.5 and above. Each event is tagged with its country (or the nearest one within about 150 km offshore) for the site's country filter, which accepts several countries at once for regional studies.
 
 ## How it works
 
 ```
 Monitor workflow, GitHub Actions (every 30 min)
   ├─ download fezfm.duckdb from the "data-latest" release
-  ├─ fezfm collect     fetch the last 2 days from USGS and EMSC (one failing source never stops the other)
+  ├─ fezfm collect     fetch the last 2 days from USGS, EMSC and ISC (one failing source never stops the others)
+  │                    fetch GCMT solutions over a wider window (they arrive over weeks to months)
   │                    merge reports of the same quake (45 s, 80 km, 1 magnitude unit)
-  │                    tag fault zones, significant events, active sequences
+  │                    attach CMT solutions, tag fault zones, significant events, active sequences
   ├─ upload fezfm.duckdb back to the release
   ├─ fezfm export      web/public/data: latest.json, feed.xml, CSV / GeoJSON / Parquet downloads,
-  │                    monthly archive (archive/YYYY-MM.json and .csv)
+  │                    monthly archive (archive/YYYY-MM.json and .csv), monthly news reports
+  │                    (news/YYYY-MM.json), beach balls (beachballs/<name>.svg), stats.json
   └─ nuxt generate  →  GitHub Pages
 ```
 
-- **Merging.** USGS is preferred, then EMSC. Inside the Iran region an IRSC solution, where there is one, comes first, the same priority Faultiuo uses.
+- **Merging.** In the Iran region the priority is IRSC, USGS, EMSC, ISC; worldwide USGS, EMSC, ISC, IRSC.
+- **Beach balls.** GCMT moment-tensor solutions are matched one-to-one within 150 s and a magnitude-dependent distance window. The site draws them as lower-hemisphere equal-area beach balls; the event popup links to the GCMT page.
 - **Significant.** M5+ anywhere, or M4+ in the Iran region.
 - **Active sequence.** 5 or more events within 25 km in 6 hours.
 - **Fault zones.** The 21 zones Faultiuo monitors, with its buffer widths of 20, 40 or 50 km.
 
 The zone traces in `collector/fezfm/data/fault_zones.geojson` are approximate until Faultiuo's KML files are added (see below).
+
+## News reports
+
+Every calendar month gets a report page (`/news/2026-12/`) built from the original Faultiuo conventions: the month's totals, the largest event worldwide and in the Iran region, the active sequences with their Omori fits, a table of activity in the 21 monitored fault zones, and the notable events. Months with fewer than 100 stored events stay out of the sitemap.
+
+## Statistics
+
+The statistics page (`/stats/`) fits the stored catalogue, for the Iran region and worldwide. Magnitudes are binned with width Δm = 0.1.
+
+Gutenberg-Richter, log10 N = a − bM above the completeness magnitude Mc:
+
+$$b = \log_{10}(e) \ / \ (\bar{m} - (M_c - \Delta m/2))$$
+
+the Aki (1965) maximum-likelihood b-value with the Utsu binning correction, with its standard error after Shi and Bolt (1982),
+
+$$\sigma_b = 2.30 \ b^2 \sqrt{\sum_i (m_i - \bar{m})^2 \ / \ (n (n - 1))}, \qquad a = \log_{10} n + b (M_c - \Delta m/2)$$
+
+Mc is the lowest magnitude whose predicted distribution reproduces at least 90% of the observed counts (goodness of fit, Wiemer and Wyss 2000), falling back to maximum curvature.
+
+Modified Omori law. Mainshocks of M4.5 and above collect aftershocks inside the Utsu windows
+
+$$R = 10^{0.5M - 1.8} \ \mathrm{km}, \qquad T = 10^{0.17 + 0.32M} \ \mathrm{days}$$
+
+and the rate n(t) = K / (t + c)^p is fit by the Ogata (1983) profile log-likelihood with K profiled out. The cumulative count is
+
+$$\Lambda(T) = K \ [\ (T + c)^{1-p} - c^{1-p} \ ] \ / \ (1 - p)$$
+
+and the standard error of p is closed form from the observed Fisher information,
+
+$$\sigma_p = 1 / \sqrt{n \ \mathrm{Var}[\ln(t + c)]}$$
+
+Sequences with at least 10 aftershocks get an Omori fit; sequences with fewer are listed without one.
+
+## Waveforms
+
+Every event with a GCMT beach ball links to the IRIS FDSN station service for its waveform window (60 s before to 600 s after the origin, BH? and HH? channels within 300 km). To download the waveforms locally:
+
+```bash
+cd collector
+uv run fezfm --db fezfm.duckdb waveform usgs:us6000uei4 --out waveforms
+```
+
+This writes `waveforms/usgs_us6000uei4/` with one miniSEED file per station (`NET.STA.LOC.CHA.mseed`), the raw `stations.txt`, and a `manifest.json` listing which stations had data, which were empty (HTTP 204) and which failed. Options: `--before`, `--after` (seconds), `--radius` (km), `--channel` (repeatable), `--max-stations`.
 
 ## Repository layout
 
@@ -94,7 +142,8 @@ This replaces the approximate traces and clears the "approximate" note on the si
 
 ## Data credits
 
-- Earthquake reports: USGS and EMSC; earlier events also from IRSC (Institute of Geophysics, University of Tehran).
+- Earthquake reports: USGS, EMSC and the ISC (International Seismological Centre, isc.ac.uk); earlier events also from IRSC (Institute of Geophysics, University of Tehran).
+- Focal mechanisms: the Global Centroid-Moment-Tensor (GCMT) project, globalcmt.org.
 - Active faults: [GEM Global Active Faults Database](https://github.com/GEMScienceTools/gem-global-active-faults), CC BY-SA 4.0.
 - Plate boundaries: Bird (2003), [PB2002](https://github.com/fraxen/tectonicplates), ODC-BY 1.0.
 - Relief: [GEBCO Grid](https://www.gebco.net/) shaded relief, GEBCO Compilation Group; tiles built once by `collector/scripts/gebco_tiles.py`.

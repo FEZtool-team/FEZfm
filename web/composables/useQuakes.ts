@@ -3,6 +3,16 @@ export interface QuakeSource {
   url: string | null;
 }
 
+export interface QuakeCmt {
+  name: string;
+  mw: number | null;
+  strike: number | null;
+  dip: number | null;
+  rake: number | null;
+  beachball: string; // path under data/, an SVG rendered from the CMT solution
+  url: string; // the Global CMT event page
+}
+
 export interface Quake {
   id: string;
   t: string; // ISO UTC
@@ -21,6 +31,7 @@ export interface Quake {
   zoneKm: number | null;
   sig: boolean;
   sequence: boolean;
+  cmt?: QuakeCmt;
 }
 
 export interface SourceStatus {
@@ -91,7 +102,7 @@ export const useQuakes = () => {
   const error = useState<string | null>("latest-error", () => null);
   const now = useState<number>("now", () => Date.now());
   const win = useState<Window>("filter-window", () => "24h");
-  const country = useState<string>("filter-country", () => "all");
+  const countries = useState<string[]>("filter-countries", () => []);
   const minMag = useState<number>("filter-minmag", () => 0);
   const depth = useState<Depth>("filter-depth", () => "all");
   const flag = useState<Flag>("filter-flag", () => "all");
@@ -120,7 +131,8 @@ export const useQuakes = () => {
     clock ??= setInterval(() => (now.value = Date.now()), 30e3);
   });
 
-  const inCountry = (q: Quake) => country.value === "all" || (q.country ?? OPEN_OCEAN) === country.value;
+  // No selection means every country; otherwise events in any selected country match.
+  const inCountry = (q: Quake) => countries.value.length === 0 || countries.value.includes(q.country ?? OPEN_OCEAN);
 
   const filtered = computed(() => {
     if (!latest.value) return [];
@@ -141,7 +153,7 @@ export const useQuakes = () => {
     );
   };
 
-  return { latest, error, now, win, country, minMag, depth, flag, source, selected, filtered, matches, load };
+  return { latest, error, now, win, countries, minMag, depth, flag, source, selected, filtered, matches, load };
 };
 
 /**
@@ -169,6 +181,23 @@ export const ago = (iso: string, now: number) => {
 
 /** "2026-10-17 14:33 UTC" */
 export const utc = (iso: string) => iso.slice(0, 16).replace("T", " ") + " UTC";
+
+/** IRIS FDSN station query for one event's waveform window (same defaults as `fezfm waveform`). */
+export const waveformUrl = (q: Quake) => {
+  const start = new Date(Date.parse(q.t) - 60e3).toISOString().slice(0, 19);
+  const end = new Date(Date.parse(q.t) + 600e3).toISOString().slice(0, 19);
+  const p = new URLSearchParams({
+    level: "channel",
+    format: "text",
+    latitude: q.lat.toFixed(4),
+    longitude: q.lon.toFixed(4),
+    maxradius: (300 / 111.19).toFixed(3), // FDSN wants degrees, 300 km at the equator
+    starttime: start,
+    endtime: end,
+    channel: "BH?,HH?",
+  });
+  return `https://service.iris.edu/fdsnws/station/1/query?${p}`;
+};
 
 export const zoneLabel = (name: string) =>
   name

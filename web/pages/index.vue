@@ -4,7 +4,7 @@
       <div>
         <h1 class="text-3xl font-bold text-fez-50 sm:text-4xl">Recent earthquakes in Iran and worldwide</h1>
         <p class="paragraph mt-2 max-w-2xl text-sm">
-          Reports from USGS and EMSC, merged into one feed and refreshed every 30 minutes. All events in Iran and adjacent areas; elsewhere M{{ latest?.world_min_mag ?? 2.5 }} and above.
+          Reports from USGS, EMSC and ISC, merged into one feed and refreshed every 30 minutes. All events in Iran and adjacent areas; elsewhere M{{ latest?.world_min_mag ?? 2.5 }} and above.
         </p>
       </div>
       <QuakeFilters more />
@@ -64,14 +64,14 @@
 import { organization, website } from "~/data/schema";
 
 await usePrerenderedLatest();
-const { latest, filtered, now, win, country, minMag, depth, flag, source, selected } = useQuakes();
+const { latest, filtered, now, win, countries, minMag, depth, flag, source, selected } = useQuakes();
 // Cards are added a page at a time as the panel is scrolled, so a 7-day
 // window with thousands of events stays fast.
 const STEP = 50;
 const limit = ref(STEP);
 const shown = computed(() => filtered.value.slice(0, limit.value));
 // Reset on a filter change only; `filtered` also updates on every clock tick.
-watch([win, country, minMag, depth, flag, source], () => (limit.value = STEP));
+watch([win, countries, minMag, depth, flag, source], () => (limit.value = STEP));
 
 const onScroll = (e: Event) => {
   const el = e.target as HTMLElement;
@@ -91,7 +91,7 @@ usePageSeo({
   path: "/",
   title: "Recent earthquakes in Iran and worldwide | FEZfm",
   description:
-    "Recent earthquakes in Iran and worldwide: USGS and EMSC reports merged every 30 minutes, with a map, fault-zone tags and CSV, GeoJSON and Parquet downloads.",
+    "Recent earthquakes in Iran and worldwide: USGS, EMSC and ISC reports merged every 30 minutes, with a map, fault-zone tags and CSV, GeoJSON and Parquet downloads.",
 });
 useJsonLd([organization, website(useRuntimeConfig().public.siteUrl)]);
 </script>

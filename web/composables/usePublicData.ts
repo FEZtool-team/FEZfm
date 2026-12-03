@@ -14,6 +14,6 @@ export const usePublicData = <T, R = T>(key: string, file: string, pick: (raw: T
       const { readFile } = await import("node:fs/promises");
       return pick(JSON.parse(await readFile(`${dataDir}/${file}`, "utf8")));
     }
-    return pick(await $fetch<T>(`${base}data/${file}`));
+    return pick((await $fetch<T>(`${base}data/${file}`)) as T);
   });
 };

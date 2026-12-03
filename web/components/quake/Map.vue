@@ -60,7 +60,7 @@ let gem: Leaflet.FeatureGroup | undefined;
 let plates: Leaflet.FeatureGroup | undefined;
 let zones: Leaflet.FeatureGroup | undefined;
 let quakes: Leaflet.LayerGroup | undefined;
-const markers = new Map<string, { q: Quake; dots: Leaflet.CircleMarker[]; halos: Leaflet.CircleMarker[] }>();
+const markers = new Map<string, { q: Quake; dots: Leaflet.CircleMarker[]; halos: Leaflet.CircleMarker[]; balls: Leaflet.Marker[] }>();
 // Set when the selection comes from a click on the map, so the map does not fly.
 let clickedId: string | null = null;
 
@@ -83,7 +83,13 @@ const popupHtml = (q: Quake) => {
     ["Depth", q.depth != null ? `${q.depth.toFixed(1)} km` : "Unknown"],
     ["Location", `${coord(q.lat, "N", "S")}, ${coord(q.lon, "E", "W")}`],
   ];
+  if (q.cmt)
+    rows.push([
+      "Focal mechanism",
+      `<a href="${escapeHtml(q.cmt.url)}" target="_blank" rel="noopener">Mw ${q.cmt.mw?.toFixed(1) ?? "?"} GCMT beach ball</a>`,
+    ]);
   if (q.zone) rows.push(["Fault zone", `${zoneLabel(q.zone)}${q.zoneKm != null ? `, ${q.zoneKm} km from trace` : ""}`]);
+  rows.push(["Waveforms", `<a href="${escapeHtml(waveformUrl(q))}" target="_blank" rel="noopener">Stations with data (IRIS FDSN)</a>`]);
   rows.push(["Preferred", SOURCE_LABELS[q.src] ?? q.src]);
   const tags = [q.sig && "Significant", q.sequence && "Active sequence", q.region && "Iran region"].filter(Boolean);
   return `<p class="fezfm-popup-title">${escapeHtml(q.headline)}</p>
@@ -125,6 +131,20 @@ const haloStyle = (q: Quake) => ({
   interactive: false,
 });
 
+/** Beach ball diameter (px), scaled like the dot radius with magnitude and zoom. */
+const ballSize = (q: Quake) => Math.max(24, radius(q) * 2.4) * zoomScale(zoom.value);
+const ballIcon = (q: Quake, selected: boolean) => {
+  const d = ballSize(q);
+  return L!.divIcon({
+    className: `fezfm-beachball${selected ? " fezfm-beachball--selected" : ""}`,
+    html: `<img src="${escapeHtml(`${base}data/${q.cmt!.beachball}`)}" alt="Beach ball (GCMT focal mechanism)" width="${d}" height="${d}">`,
+    iconSize: [d, d],
+    iconAnchor: [d / 2, d / 2],
+  });
+};
+/** Marker z-index: larger magnitudes above, the selected event on top of all. */
+const ballZ = (q: Quake, selected: boolean) => Math.round((q.mag ?? 0) * 1000) + (selected ? 10000 : 0);
+
 /** Three copies of a GeoJSON layer, one world apart. */
 const wrapped = (data: GeoJSON.GeoJsonObject, opts: Leaflet.GeoJSONOptions) =>
   L!.featureGroup(COPIES.map((off) => L!.geoJSON(data, { ...opts, coordsToLatLng: (c) => L!.latLng(c[1], c[0] + off) })));
@@ -137,17 +157,30 @@ const drawQuakes = () => {
   // Small first so large events draw on top.
   const sorted = [...props.events].sort((a, b) => (a.mag ?? 0) - (b.mag ?? 0));
   for (const q of sorted) {
-    const entry = { q, dots: [] as Leaflet.CircleMarker[], halos: [] as Leaflet.CircleMarker[] };
+    const entry = { q, dots: [] as Leaflet.CircleMarker[], halos: [] as Leaflet.CircleMarker[], balls: [] as Leaflet.Marker[] };
+    const click = () => {
+      clickedId = q.id;
+      if (q.id === props.selected) openPopup(q);
+      else emit("select", q.id);
+    };
     for (const off of COPIES) {
-      if (q.sig) entry.halos.push(L.circleMarker([q.lat, q.lon + off], haloStyle(q)).addTo(quakes));
-      const m = L.circleMarker([q.lat, q.lon + off], quakeStyle(q, q.id === props.selected));
-      m.bindTooltip(q.headline, { direction: "top", offset: [0, -4], className: "fezfm-quake-tip" });
-      m.on("click", () => {
-        clickedId = q.id;
-        if (q.id === props.selected) openPopup(q);
-        else emit("select", q.id);
-      });
-      entry.dots.push(m.addTo(quakes));
+      const latlng = [q.lat, q.lon + off] as [number, number];
+      if (q.sig) entry.halos.push(L.circleMarker(latlng, haloStyle(q)).addTo(quakes));
+      // Events with a CMT solution get their beach ball instead of a dot.
+      if (q.cmt) {
+        const m = L.marker(latlng, {
+          icon: ballIcon(q, q.id === props.selected),
+          zIndexOffset: ballZ(q, q.id === props.selected),
+        });
+        m.bindTooltip(q.headline, { direction: "top", offset: [0, -4], className: "fezfm-quake-tip" });
+        m.on("click", click);
+        entry.balls.push(m.addTo(quakes));
+      } else {
+        const m = L.circleMarker(latlng, quakeStyle(q, q.id === props.selected));
+        m.bindTooltip(q.headline, { direction: "top", offset: [0, -4], className: "fezfm-quake-tip" });
+        m.on("click", click);
+        entry.dots.push(m.addTo(quakes));
+      }
     }
     markers.set(q.id, entry);
   }
@@ -155,9 +188,10 @@ const drawQuakes = () => {
 };
 
 const resize = () => {
-  for (const { q, dots, halos } of markers.values()) {
+  for (const { q, dots, halos, balls } of markers.values()) {
     for (const d of dots) d.setRadius(radius(q));
     for (const h of halos) h.setRadius(radius(q) * 1.9);
+    for (const b of balls) b.setIcon(ballIcon(q, q.id === props.selected));
   }
 };
 
@@ -179,15 +213,16 @@ const applyLayers = () => {
   show(plates, layers.value.plates);
   show(gem, layers.value.faults);
   show(zones, layers.value.zones);
-  land?.setStyle(landStyle);
-  gem?.setStyle(gemStyle);
+  land?.setStyle(landStyle as Leaflet.PathOptions);
+  gem?.setStyle(gemStyle as Leaflet.PathOptions);
 };
 
 const restyle = () => {
-  land?.setStyle(landStyle);
-  gem?.setStyle(gemStyle);
-  plates?.setStyle(plateStyle as Leaflet.StyleFunction);
-  zones?.setStyle(zoneStyle);
+  // Leaflet accepts a style function here at runtime, but its TS types only allow PathOptions.
+  land?.setStyle(landStyle as Leaflet.PathOptions);
+  gem?.setStyle(gemStyle as Leaflet.PathOptions);
+  plates?.setStyle(plateStyle as unknown as Leaflet.PathOptions);
+  zones?.setStyle(zoneStyle as Leaflet.PathOptions);
   drawQuakes();
 };
 
@@ -272,12 +307,14 @@ watch(
     if (!map || !L) return;
     const old = prev ? markers.get(prev) : undefined;
     old?.dots.forEach((d) => d.setStyle(quakeStyle(old.q, false)));
+    old?.balls.forEach((b) => b.setIcon(ballIcon(old.q, false)).setZIndexOffset(ballZ(old.q, false)));
     const entry = id ? markers.get(id) : undefined;
     const fromMap = clickedId === id;
     clickedId = null;
     if (!entry) return;
     const q = entry.q;
     entry.dots.forEach((d) => d.setStyle(quakeStyle(q, true)).bringToFront());
+    entry.balls.forEach((b) => b.setIcon(ballIcon(q, true)).setZIndexOffset(ballZ(q, true)));
     if (!fromMap) map.flyTo([q.lat, nearLon(q.lon)], Math.max(map.getZoom(), q.region ? 6 : 4), { duration: 0.8 });
     openPopup(q);
   }

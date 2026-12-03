@@ -32,6 +32,26 @@
         <span v-if="q.zone" class="rounded-full border border-fm-500/50 bg-fm-500/10 px-2 py-0.5 text-fm-300" :title="`${q.zoneKm} km from the zone trace`">
           {{ zoneLabel(q.zone) }} fault zone
         </span>
+        <a
+          v-if="q.cmt"
+          :href="q.cmt.url"
+          target="_blank"
+          rel="noopener"
+          class="flex items-center gap-1 rounded-full border border-glass px-1.5 py-0.5 transition-colors hover:border-glass-strong hover:text-fez-100"
+          :title="`Global CMT solution ${q.cmt.name}`"
+          @click.stop
+        >
+          <img :src="`${base}data/${q.cmt.beachball}`" alt="" class="h-3.5 w-3.5 rounded-full" />
+          Mw {{ q.cmt.mw?.toFixed(1) ?? "?" }} CMT
+        </a>
+        <a
+          :href="waveformUrl(q)"
+          target="_blank"
+          rel="noopener"
+          class="rounded-full border border-glass px-1.5 py-0.5 transition-colors hover:border-glass-strong hover:text-fez-100"
+          title="Stations that recorded this event (IRIS FDSN)"
+          @click.stop
+        >Waveforms</a>
         <span class="ml-auto flex gap-1.5 text-fez-500">
           <template v-for="s in q.sources" :key="s.name">
             <a
@@ -56,6 +76,8 @@ import type { Quake } from "~/composables/useQuakes";
 
 const props = defineProps<{ q: Quake; now: number; selected?: boolean }>();
 defineEmits<{ select: [id: string] }>();
+
+const base = useRuntimeConfig().app.baseURL;
 
 // Stronger fill for larger magnitudes; text stays in text tokens except on the solid fill.
 const magClass = computed(() => {

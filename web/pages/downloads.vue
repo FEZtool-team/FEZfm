@@ -3,7 +3,7 @@
     <h1 class="text-3xl font-bold text-fez-50">Data</h1>
     <p class="paragraph mt-3 max-w-2xl text-sm">
       Every file below is rebuilt each time the collector runs (every 30 minutes). Times are UTC. One row is one
-      earthquake after merging reports from USGS and EMSC (and IRSC for earlier events).
+      earthquake after merging reports from USGS, EMSC and ISC (and IRSC for earlier events).
     </p>
 
     <section class="mt-8" aria-labelledby="files">
@@ -159,7 +159,7 @@ useJsonLd(() => [
     "@id": `${site}/downloads/#dataset`,
     name: "FEZfm earthquake data, Iran and worldwide",
     description:
-      "Earthquakes from USGS and EMSC reports, merged into one row per earthquake and rebuilt every 30 minutes. Every event in Iran and adjacent areas is kept; elsewhere M2.5 and above. Each row has its country, monitored fault zone, and significant and active-sequence flags.",
+      "Earthquakes from USGS, EMSC and ISC reports, merged into one row per earthquake and rebuilt every 30 minutes. Every event in Iran and adjacent areas is kept; elsewhere M2.5 and above. Each row has its country, monitored fault zone, and significant and active-sequence flags.",
     url: `${site}/downloads/`,
     ...(downloads.value ? { dateModified: downloads.value.generated_at } : {}),
     ...(oldest.value ? { temporalCoverage: `${oldest.value}-01/..` } : {}),

@@ -7,7 +7,7 @@ import json
 import logging
 from pathlib import Path
 
-from . import db, export, faults, pipeline
+from . import db, export, faults, pipeline, waveforms
 
 DEFAULT_DB = "fezfm.duckdb"
 DEFAULT_OUT = "../web/public/data"
@@ -40,6 +40,15 @@ def main(argv: list[str] | None = None) -> None:
     k = sub.add_parser("import-kml", help="replace approximate zone traces with Faultiuo KML files")
     k.add_argument("kml_dir", type=Path, help="e.g. ~/GMTdata/KML/Time_Section")
 
+    w = sub.add_parser("waveform", help="download waveform data for one event from IRIS FDSN")
+    w.add_argument("event_id", help="e.g. usgs:us6000uei4")
+    w.add_argument("--out", type=Path, default="waveforms", help="output directory (default: %(default)s)")
+    w.add_argument("--before", type=float, default=waveforms.DEFAULT_BEFORE, help="seconds before the origin")
+    w.add_argument("--after", type=float, default=waveforms.DEFAULT_AFTER, help="seconds after the origin")
+    w.add_argument("--radius", type=float, default=waveforms.DEFAULT_RADIUS, help="station search radius in km")
+    w.add_argument("--channel", action="append", default=list(waveforms.DEFAULT_CHANNELS), help="channel wildcard, repeatable (default: %(default)s)")
+    w.add_argument("--max-stations", type=int, default=waveforms.DEFAULT_MAX_STATIONS, help="cap on stations fetched (default: %(default)s)")
+
     args = ap.parse_args(argv)
     logging.basicConfig(level=logging.INFO, format="%(levelname)s %(message)s")
 
@@ -53,6 +62,18 @@ def main(argv: list[str] | None = None) -> None:
             result = pipeline.run(con, args.source, args.snapshot)
         elif args.cmd == "backfill":
             result = pipeline.backfill(con, args.days, args.source)
+        elif args.cmd == "waveform":
+            result = waveforms.download(
+                con,
+                args.event_id,
+                args.out,
+                before=args.before,
+                after=args.after,
+                radius_km=args.radius,
+                channels=tuple(args.channel),
+                max_stations=args.max_stations,
+            )
+            result = {k: v for k, v in result.items() if k != "files"}  # full list is in manifest.json
         else:
             result = export.export(con, Path(args.out), args.site_url, args.db_url)
     finally:

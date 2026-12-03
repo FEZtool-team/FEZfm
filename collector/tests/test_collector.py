@@ -5,8 +5,8 @@ from pathlib import Path
 import httpx
 import pytest
 
-from fezfm import db, dedupe, export, faults, feed, pipeline
-from fezfm.model import Report
+from fezfm import beachball, db, dedupe, export, faults, feed, pipeline
+from fezfm.model import Cmt, Report
 from fezfm.sources import emsc, irsc, usgs
 
 FIX = Path(__file__).parent / "fixtures"
@@ -121,23 +121,57 @@ def test_rebuild_and_export(con, reports, tmp_path, monkeypatch):
     # Export relative to the fixture day so the 7-day window includes it.
     monkeypatch.setattr(export, "utcnow", lambda: datetime(2026, 10, 17, 19))
     db.log_run(con, "irsc", datetime(2026, 10, 17, 19), datetime(2026, 10, 17, 19), True, 21, 21, None)
+    cmt = Cmt(
+        "202610160000A", datetime(2026, 10, 16, 20, 35), 27.7, 57.3, 12.0,
+        1.0, 2.0, 3.0, 4.0, 5.0, 6.0, 25, 5.9, 182.78, 18.12, -35.78, 280.0, 75.0, -106.0,
+    )
+    assert db.update_event_cmts(con, [("irsc:213507", cmt)]) == 1
     out = tmp_path / "data"
     res = export.export(con, out, "https://example.org/")
     assert res["events_7d"] == 21
+    assert res["beachballs"] == 1
     latest = json.loads((out / "latest.json").read_text())
     minab = next(e for e in latest["events"] if e["id"] == "irsc:213507")
     assert [s["name"] for s in minab["sources"]] == ["irsc", "emsc", "usgs"]
     assert minab["sig"] is True  # M4.3 in the Iran region
     assert minab["headline"].startswith("M4.3 earthquake, Nodej, Kerman")
     assert minab["country"] == "Iran"
-    assert (out / "feed.xml").read_text().count("<entry>") >= 4
+    assert minab["cmt"] == {
+        "name": "202610160000A",
+        "mw": 5.9,
+        "strike": 182.8,
+        "dip": 18.1,
+        "rake": -35.8,
+        "beachball": "beachballs/202610160000A.svg",
+        "url": beachball.GCMT_URL.format(name="202610160000A"),
+    }
+    svg = (out / "beachballs" / "202610160000A.svg").read_text()
+    assert svg.startswith("<svg") and 'fill="#1e293b"' in svg
+    entries = (out / "feed.xml").read_text().count("<entry>")
+    assert entries >= 4
     assert (out / "downloads" / "events_7d.parquet").exists()
     assert con.execute(f"SELECT count(*) FROM '{out / 'downloads' / 'events_7d.csv'}'").fetchone()[0] == 21
+    assert "cmt_name" in (out / "downloads" / "events_7d.csv").read_text().splitlines()[0]
     index = json.loads((out / "archive" / "index.json").read_text())
     assert [m["month"] for m in index["months"]] == ["2026-10"]
     month = json.loads((out / "archive" / "2026-10.json").read_text())
     assert len(month["events"]) == index["months"][0]["events"] == 21
     assert (out / "archive" / "2026-10.csv").exists()
+    assert res["news_months"] == 1
+    nidx = json.loads((out / "news" / "index.json").read_text())
+    assert [m["month"] for m in nidx["months"]] == ["2026-10"]
+    report = json.loads((out / "news" / "2026-10.json").read_text())
+    assert report["overview"]["events"] == 21
+    assert report["overview"]["region"] == 21
+    assert sorted(report["overview"]["sources"]) == ["emsc", "irsc", "usgs"]
+    assert report["largest"]["world"] is None
+    assert report["largest"]["region"]["id"] == "irsc:213507"
+    assert len(report["notable"]) == entries  # same events drive the Atom feed
+    stats = json.loads((out / "stats.json").read_text())
+    assert stats["n"] == 21
+    assert stats["region"]["n"] == 21
+    assert stats["world"]["n"] == 0
+    assert stats["sequences"] == []  # fixture maximum is below the M4.5 mainshock threshold
 
 
 def test_headline_zone_label():
