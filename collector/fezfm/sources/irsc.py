@@ -1,12 +1,11 @@
 """IRSC: Iranian Seismological Center, Institute of Geophysics, University of Tehran.
 
-Port of Faultiuo's ``update_irsc_catalog()`` / ``add2irsc()``: post the
-bulletin search form, follow the "Printable Version" ``bul*.txt`` link, and
-parse its fixed-width rows. Origin times in the bulletin are UTC (checked
+Posts the bulletin search form, follows the "Printable Version" ``bul*.txt``
+link, and parses its fixed-width rows. Origin times in the bulletin are UTC (checked
 against EMSC and USGS: the same events agree to within 1-2 s).
 
 IRSC only accepts windows of a few days well; ``fetch`` splits longer ranges
-into 10-day chunks, as Faultiuo does.
+into 10-day chunks.
 """
 
 from __future__ import annotations

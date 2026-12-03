@@ -9,7 +9,7 @@
       <h1 class="mt-3 text-3xl font-bold text-fez-50 sm:text-4xl">{{ zoneLabel(zone.name) }} fault zone</h1>
     <p class="paragraph mt-3 max-w-3xl text-sm">
       {{ zone.n.toLocaleString("en-GB") }} stored events inside the {{ zone.width_km }} km buffer, projected onto the
-      zone trace<template v-if="zone.approximate"> (the trace is approximate until the original Faultiuo KML is added)</template>.
+      zone trace<template v-if="zone.approximate"> (the trace is approximate until the original KML is added)</template>.
       Each point's position along the trace is its distance in km from the start of the trace.
     </p>
 
@@ -44,7 +44,7 @@
     <section class="mt-10" aria-labelledby="sections-title">
       <h2 id="sections-title" class="text-lg font-semibold text-fez-100">Cross-sections</h2>
       <p class="paragraph mt-1 text-sm">
-        Faultiuo-style sections along the zone: time against distance along the trace, and depth against distance
+        Sections along the zone: time against distance along the trace, and depth against distance
         along the trace. Segment kinks of the trace are the dashed horizontal lines.
       </p>
       <div v-if="zone.events.length" class="mt-3 grid gap-3 xl:grid-cols-2">
