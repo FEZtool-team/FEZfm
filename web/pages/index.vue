@@ -2,12 +2,13 @@
   <div class="mx-auto max-w-7xl px-gutter py-8">
     <header class="flex flex-col gap-4 lg:flex-row lg:items-end lg:justify-between">
       <div>
-        <h1 class="text-3xl font-bold text-fez-50 sm:text-4xl">Recent earthquakes in Iran and worldwide</h1>
+        <h1 class="text-3xl font-bold text-fez-50 sm:text-4xl">Recent earthquakes worldwide</h1>
         <p class="paragraph mt-2 max-w-2xl text-sm">
-          Reports from USGS, EMSC and ISC, merged into one feed and refreshed every 30 minutes. All events in Iran and adjacent areas; elsewhere M{{ latest?.world_min_mag ?? 2.5 }} and above.
+          Reports from USGS, EMSC and ISC, merged into one feed and refreshed every 30 minutes. Fault zones are
+          monitored for every event; outside them, M{{ latest?.world_min_mag ?? 2.5 }} and above.
         </p>
       </div>
-      <QuakeFilters more />
+      <QuakeFilters more exportable />
     </header>
 
     <QuakeStatus class="mt-5" />
@@ -89,9 +90,9 @@ const select = (id: string) => {
 
 usePageSeo({
   path: "/",
-  title: "Recent earthquakes in Iran and worldwide | FEZfm",
+  title: "Recent earthquakes worldwide | FEZfm fault monitoring",
   description:
-    "Recent earthquakes in Iran and worldwide: USGS, EMSC and ISC reports merged every 30 minutes, with a map, fault-zone tags and CSV, GeoJSON and Parquet downloads.",
+    "Recent earthquakes worldwide: USGS, EMSC and ISC reports merged every 30 minutes, with a beach-ball map, monitored fault zones and CSV, JSON, GeoJSON and Parquet downloads.",
 });
 useJsonLd([organization, website(useRuntimeConfig().public.siteUrl)]);
 </script>
