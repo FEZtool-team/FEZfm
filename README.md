@@ -2,17 +2,18 @@
 
 Fault and geohazard monitoring, part of [FEZtool](https://feztool.com/). Live at **[fezfm.feztool.com](https://fezfm.feztool.com/)**; overview at [feztool.com/fezfm](https://feztool.com/fezfm/).
 
-FEZfm v1 is an earthquake monitor. Every 30 minutes it collects reports from USGS, EMSC and the ISC Bulletin, merges them, stores them in DuckDB, and publishes a feed, a map with GCMT focal-mechanism beach balls, monthly news reports, statistical seismology (Gutenberg-Richter and Omori fits) and downloadable data to GitHub Pages. It needs no server.
+FEZfm v1 is an earthquake and fault-zone monitor. Every 30 minutes it collects reports from USGS, EMSC and the ISC Bulletin, merges them, stores them in DuckDB, and publishes a feed, a map of focal-mechanism beach balls, monthly news reports, statistical seismology (Gutenberg-Richter and Omori fits, depth cross-sections along the fault zones) and downloadable data to GitHub Pages. It needs no server.
 
 | Source | Coverage | How |
 |---|---|---|
 | USGS | Worldwide | FDSN event service |
-| EMSC | Worldwide; also relays Iranian agencies | FDSN event service at seismicportal.eu |
+| EMSC | Worldwide; also relays regional agencies | FDSN event service at seismicportal.eu |
 | ISC | Worldwide, reviewed bulletin (recent events unreviewed) | FDSN event service at isc.ac.uk |
-| GCMT | Worldwide, M5+ solutions | Global CMT catalog; matched to events for the beach balls |
-| IRSC, Iranian Seismological Center (University of Tehran) | Iran and adjacent areas, M2.5+ | Off by default, see below |
+| USGS moment tensors | Worldwide, about M4.5+ | Product pages of the events USGS locates; published within hours |
+| GCMT | Worldwide, M5+ solutions | Global CMT catalog; reviewed, weeks to months behind |
+| IRSC, Iranian Seismological Center (University of Tehran) | Its region box (24-41 N, 42-64 E), M2.5+ | Off by default, see below |
 
-All events in Iran and adjacent areas are kept; elsewhere M2.5 and above. Each event is tagged with its country (or the nearest one within about 150 km offshore) for the site's country filter, which accepts several countries at once for regional studies.
+Every event inside the region box is kept; elsewhere M2.5 and above. Each event is tagged with its country (or the nearest one within about 150 km offshore) for the site's country filter, which accepts several countries at once for regional studies.
 
 ## How it works
 
@@ -20,28 +21,30 @@ All events in Iran and adjacent areas are kept; elsewhere M2.5 and above. Each e
 Monitor workflow, GitHub Actions (every 30 min)
   ├─ download fezfm.duckdb from the "data-latest" release
   ├─ fezfm collect     fetch the last 2 days from USGS, EMSC and ISC (one failing source never stops the others)
-  │                    fetch GCMT solutions over a wider window (they arrive over weeks to months)
+  │                    fetch moment tensors: USGS product pages (hours) and GCMT (weeks to months)
   │                    merge reports of the same quake (45 s, 80 km, 1 magnitude unit)
   │                    attach CMT solutions, tag fault zones, significant events, active sequences
   ├─ upload fezfm.duckdb back to the release
-  ├─ fezfm export      web/public/data: latest.json, feed.xml, CSV / GeoJSON / Parquet downloads,
+  ├─ fezfm mechanisms  USGS moment tensors for the stored history, attached to old events
+  ├─ fezfm waveforms   one trace plot per significant event (nearest stations), data/waveforms/<id>.png
+  ├─ fezfm export      web/public/data: latest.json, feed.xml, CSV / JSON / GeoJSON / Parquet downloads,
   │                    monthly archive (archive/YYYY-MM.json and .csv), monthly news reports
-  │                    (news/YYYY-MM.json), beach balls (beachballs/<name>.svg), stats.json,
+  │                    (news/YYYY-MM.json), beach balls (beachballs/<source>-<name>.svg), stats.json,
   │                    zone profiles (zones.json, zones/<NAME>.csv)
   └─ nuxt generate  →  GitHub Pages
 ```
 
-- **Merging.** In the Iran region the priority is IRSC, USGS, EMSC, ISC; worldwide USGS, EMSC, ISC, IRSC.
-- **Beach balls.** GCMT moment-tensor solutions are matched one-to-one within 150 s and a magnitude-dependent distance window. The site draws them as lower-hemisphere equal-area beach balls; the event popup links to the GCMT page.
-- **Significant.** M5+ anywhere, or M4+ in the Iran region.
+- **Merging.** Inside IRSC's region box (24-41 N, 42-64 E) the priority is IRSC, USGS, EMSC, ISC; worldwide USGS, EMSC, ISC, IRSC.
+- **Beach balls.** USGS and GCMT moment tensors are matched one-to-one within 150 s and a magnitude-dependent distance window, GCMT first. The site draws them as lower-hemisphere equal-area beach balls (the SVG in `collector/fezfm/beachball.py`); events without a mechanism get a neutral ball. The event popup links to the USGS or GCMT solution.
+- **Significant.** M5+, or M4+ inside a monitored fault zone.
 - **Active sequence.** 5 or more events within 25 km in 6 hours.
-- **Fault zones.** The 21 zones Faultiuo monitors (buffer widths of 20, 40 or 50 km) plus published traces of 16 regional systems from GEM Global Active Faults and EDSF13 (SHARE), grouped into East Asia, Middle East, Europe and America.
+- **Fault zones.** The 21 FEZfm core zones (buffer widths of 20, 40 or 50 km) plus published traces of 16 regional systems from GEM Global Active Faults and EDSF13 (SHARE), grouped into East Asia, Middle East, Europe and America.
 
-The Faultiuo zone traces in `collector/fezfm/data/fault_zones.geojson` are approximate until Faultiuo's KML files are added (see below); the regional traces are rebuilt by `collector/scripts/build_zones.py` from the reference catalogs.
+The core-zone traces in `collector/fezfm/data/fault_zones.geojson` are approximate until the FEZfm KML files are added (see below); the regional traces are rebuilt by `collector/scripts/build_zones.py` from the reference catalogs.
 
 ## Fault-zone profiles
 
-Every zone has a profile page (`/zones/VAN-TABRIZ/`) built from the stored catalogue the way Faultiuo follows a fault system. Each event inside a zone's buffer is projected onto the zone trace, so `x` is the distance in km from the first vertex of the trace. Each page shows:
+Every zone has a profile page (`/zones/VAN-TABRIZ/`) built from the stored catalogue. Each event inside a zone's buffer is projected onto the zone trace, so `x` is the distance in km from the first vertex of the trace. Each page shows:
 
 - a **plan map** on the site's own GEBCO relief, with the trace, the other zones for context, and the events sized by magnitude and coloured by depth;
 - a **time section**, distance along the trace against time, the figure that reveals migration of activity along the system (the dashed lines are the segment kinks of the trace);
@@ -51,11 +54,11 @@ Every zone has a profile page (`/zones/VAN-TABRIZ/`) built from the stored catal
 
 ## News reports
 
-Every calendar month gets a report page (`/news/2026-12/`) built from the original Faultiuo conventions: the month's totals, the largest event worldwide and in the Iran region, the active sequences with their Omori fits, a table of activity in the monitored fault zones, and the notable events. Months with fewer than 100 stored events stay out of the sitemap.
+Every calendar month gets a report page (`/news/2026-12/`): the month's totals, the largest event worldwide and in the monitored fault zones, the active sequences with their Omori fits, a table of activity in the monitored fault zones, and the notable events. Months with fewer than 100 stored events stay out of the sitemap.
 
 ## Statistics
 
-The statistics page (`/stats/`) fits the stored catalogue, for the Iran region and worldwide. Magnitudes are binned with width Δm = 0.1.
+The statistics page (`/stats/`) fits the stored catalogue, for the monitored fault zones and worldwide, and draws a depth cross-section along any zone. Magnitudes are binned with width Δm = 0.1. The formulas are typeset with KaTeX.
 
 Gutenberg-Richter, log10 N = a − bM above the completeness magnitude Mc:
 
@@ -83,14 +86,16 @@ Sequences with at least 10 aftershocks get an Omori fit; sequences with fewer ar
 
 ## Waveforms
 
-Every event with a GCMT beach ball links to the IRIS FDSN station service for its waveform window (60 s before to 600 s after the origin, BH? and HH? channels within 300 km). To download the waveforms locally:
+Significant events get a trace plot: the nearest broadband stations within 500 km, 60 s before to 600 s after the origin, drawn by the EarthScope timeseriesplot service and stacked into `data/waveforms/<event_id>.png`, which the event popup and card link to. `fezfm waveforms --limit 20` writes up to 20 plots per run for events that do not have one yet. The plotter does not show data from stations without open access (it answers 404/403); such stations are skipped.
+
+To download the miniSEED itself (local tool, not part of the site):
 
 ```bash
 cd collector
 uv run fezfm --db fezfm.duckdb waveform usgs:us6000uei4 --out waveforms
 ```
 
-This writes `waveforms/usgs_us6000uei4/` with one miniSEED file per station (`NET.STA.LOC.CHA.mseed`), the raw `stations.txt`, and a `manifest.json` listing which stations had data, which were empty (HTTP 204) and which failed. Options: `--before`, `--after` (seconds), `--radius` (km), `--channel` (repeatable), `--max-stations`.
+This writes `waveforms/usgs_us6000uei4/` with one miniSEED file per channel (`NET.STA.LOC.CHA.mseed`), the raw `stations.txt`, and a `manifest.json` listing which stations had data, which were empty (HTTP 204) and which failed. Options: `--before`, `--after` (seconds), `--radius` (km), `--channel` (repeatable), `--max-stations`.
 
 ## Repository layout
 
@@ -130,9 +135,9 @@ After that the schedule runs every 30 minutes. GitHub pauses schedules in reposi
 
 ## IRSC
 
-IRSC is not collected by default. irsc.ut.ac.ir cannot be reached from outside Iran, so GitHub's runners time out on it. Iranian events come from EMSC, which relays Iranian agencies, and USGS. They carry fewer small events than IRSC: in one week of October 2026, IRSC listed 44 events in the Iran region and EMSC and USGS 11.
+IRSC is not collected by default. irsc.ut.ac.ir cannot be reached from GitHub's runners, so they time out on it. Events in its region come from EMSC, which relays regional agencies, and USGS. They carry fewer small events than IRSC: in one week of October 2026, IRSC listed 44 events in the region box and EMSC and USGS 11.
 
-IRSC events collected earlier stay in the database. The IRSC source (`collector/fezfm/sources/irsc.py`) still works from a machine inside Iran:
+IRSC events collected earlier stay in the database. The IRSC source (`collector/fezfm/sources/irsc.py`) still works from a machine that can reach it:
 
 ```bash
 uv run fezfm --db irsc.duckdb collect --source irsc
@@ -140,9 +145,9 @@ uv run fezfm --db irsc.duckdb collect --source irsc
 
 `fezfm collect --snapshot irsc.duckdb` merges such a snapshot into the main database.
 
-## Fault zones from Faultiuo
+## Core fault zones from KML
 
-Faultiuo reads each zone from `~/GMTdata/KML/Time_Section/<Name>.kml`. With those files:
+Each core zone is read from `~/GMTdata/KML/Time_Section/<Name>.kml` (first `<coordinates>` block). With those files:
 
 ```bash
 cd collector
@@ -154,7 +159,8 @@ This replaces the approximate traces and clears the "approximate" note on the si
 ## Data credits
 
 - Earthquake reports: USGS, EMSC and the ISC (International Seismological Centre, isc.ac.uk); earlier events also from IRSC (Institute of Geophysics, University of Tehran).
-- Focal mechanisms: the Global Centroid-Moment-Tensor (GCMT) project, globalcmt.org.
+- Focal mechanisms: USGS moment-tensor products and the Global Centroid-Moment-Tensor (GCMT) project, globalcmt.org.
+- Waveforms: IRIS/EarthScope (service.iris.edu station service, service.earthscope.org timeseriesplot).
 - Active faults: [GEM Global Active Faults Database](https://github.com/GEMScienceTools/gem-global-active-faults), CC BY-SA 4.0, and the European Database of Seismogenic Faults [EDSF13](https://edsf13.ingv.it/) (SHARE), CC BY 4.0.
 - Plate boundaries: Bird (2003), [PB2002](https://github.com/fraxen/tectonicplates), ODC-BY 1.0.
 - Relief: [GEBCO Grid](https://www.gebco.net/) shaded relief, GEBCO Compilation Group; tiles built once by `collector/scripts/gebco_tiles.py`.
