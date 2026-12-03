@@ -10,7 +10,7 @@ from xml.sax.saxutils import escape
 
 import duckdb
 
-from . import beachball, countries, db, faults, feed, stats
+from . import beachball, countries, db, faults, feed, stats, zones
 from .model import IRAN_REGION, SOURCES, WORLD_MIN_MAG, utcnow
 
 WINDOWS = {"2h": timedelta(hours=2), "24h": timedelta(hours=24), "7d": timedelta(days=7), "30d": timedelta(days=30)}
@@ -136,6 +136,27 @@ def _stats(con: duckdb.DuckDBPyConnection, out_dir: Path, now: datetime) -> None
     for s in rep["sequences"]:
         s["t"] = feed.z(s.pop("time_utc"))
     (out_dir / "stats.json").write_text(json.dumps(rep, separators=(",", ":")), encoding="utf-8")
+
+
+def _zones(con: duckdb.DuckDBPyConnection, out_dir: Path, now: datetime) -> int:
+    """data/zones.json (per-zone profiles) plus one CSV per zone, for the zone pages."""
+    rows = con.execute(
+        "SELECT time_utc, lat, lon, depth_km, mag, fault_zone FROM events WHERE fault_zone IS NOT NULL"
+    ).fetchall()
+    profiles = zones.zone_profiles(rows)
+    zd = out_dir / "zones"
+    zd.mkdir(exist_ok=True)
+    for z in profiles:
+        lines = ["time_utc,lat,lon,depth_km,mag,along_km"]
+        for e in z["events"]:
+            d = "" if e["d"] is None else e["d"]
+            m = "" if e["m"] is None else e["m"]
+            lines.append(f"{e['t']},{e['lat']},{e['lon']},{d},{m},{e['x']}")
+        (zd / f"{z['name']}.csv").write_text("\n".join(lines) + "\n", encoding="utf-8")
+    (out_dir / "zones.json").write_text(
+        json.dumps({"generated_at": feed.z(now), "zones": profiles}, separators=(",", ":")), encoding="utf-8"
+    )
+    return len(profiles)
 
 
 def _news(con: duckdb.DuckDBPyConnection, out_dir: Path, now: datetime) -> int:
@@ -280,11 +301,13 @@ def export(con: duckdb.DuckDBPyConnection, out_dir: Path, site_url: str, db_url:
     months = _archive(con, out_dir, now)
     news_months = _news(con, out_dir, now)
     _stats(con, out_dir, now)
+    zone_count = _zones(con, out_dir, now)
     beachballs = _beachballs(con, out_dir)
     return {
         "events_7d": len(recent),
         "counts": counts,
         "archive_months": len(months),
         "news_months": news_months,
+        "zones": zone_count,
         "beachballs": beachballs,
     }

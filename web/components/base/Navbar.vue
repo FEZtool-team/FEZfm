@@ -45,6 +45,7 @@ import CloseIcon from "~icons/material-symbols-light/close-rounded";
 const links = [
   { label: "Feed", to: "/" },
   { label: "Map", to: "/map" },
+  { label: "Zones", to: "/zones" },
   { label: "News", to: "/news" },
   { label: "Stats", to: "/stats" },
   { label: "Archive", to: "/archive" },

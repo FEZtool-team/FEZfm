@@ -172,6 +172,11 @@ def test_rebuild_and_export(con, reports, tmp_path, monkeypatch):
     assert stats["region"]["n"] == 21
     assert stats["world"]["n"] == 0
     assert stats["sequences"] == []  # fixture maximum is below the M4.5 mainshock threshold
+    assert res["zones"] == 21
+    zjson = json.loads((out / "zones.json").read_text())
+    assert len(zjson["zones"]) == 21
+    assert zjson["zones"][0]["name"] == "AVAJ"
+    assert (out / "zones" / "AVAJ.csv").read_text().splitlines()[0] == "time_utc,lat,lon,depth_km,mag,along_km"
 
 
 def test_headline_zone_label():

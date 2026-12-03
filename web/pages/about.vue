@@ -57,6 +57,7 @@
       </li>
       <li>Each event is tagged with its country, or the nearest country within about 150 km for offshore events.</li>
       <li>Each event is checked against the monitored fault zones and flagged as significant or part of an active sequence.</li>
+      <li>Each zone event is projected onto its zone's trace; the zone pages draw plan maps and time and depth sections (distance along the trace against time or depth), the figures Faultiuo uses to follow a fault system.</li>
       <li>GCMT focal mechanisms are matched to the events; the news reports and the statistics (Gutenberg-Richter, Omori) are computed from the merged catalogue.</li>
       <li>The site, the feed and the download files are rebuilt and published to GitHub Pages.</li>
     </ol>

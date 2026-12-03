@@ -26,7 +26,8 @@ Monitor workflow, GitHub Actions (every 30 min)
   ├─ upload fezfm.duckdb back to the release
   ├─ fezfm export      web/public/data: latest.json, feed.xml, CSV / GeoJSON / Parquet downloads,
   │                    monthly archive (archive/YYYY-MM.json and .csv), monthly news reports
-  │                    (news/YYYY-MM.json), beach balls (beachballs/<name>.svg), stats.json
+  │                    (news/YYYY-MM.json), beach balls (beachballs/<name>.svg), stats.json,
+  │                    zone profiles (zones.json, zones/<NAME>.csv)
   └─ nuxt generate  →  GitHub Pages
 ```
 
@@ -37,6 +38,16 @@ Monitor workflow, GitHub Actions (every 30 min)
 - **Fault zones.** The 21 zones Faultiuo monitors, with its buffer widths of 20, 40 or 50 km.
 
 The zone traces in `collector/fezfm/data/fault_zones.geojson` are approximate until Faultiuo's KML files are added (see below).
+
+## Fault-zone profiles
+
+Every zone has a profile page (`/zones/VAN-TABRIZ/`) built from the stored catalogue the way Faultiuo follows a fault system. Each event inside a zone's buffer is projected onto the zone trace, so `x` is the distance in km from the first vertex of the trace. Each page shows:
+
+- a **plan map** on the site's own GEBCO relief, with the trace, the other zones for context, and the events sized by magnitude and coloured by depth;
+- a **time section**, distance along the trace against time, the figure that reveals migration of activity along the system (the dashed lines are the segment kinks of the trace);
+- a **depth section**, hypocentres against distance along the trace, to read off the seismogenic depth range and any dip.
+
+`data/zones.json` carries all 21 profiles (trace, segment kinks in km, and the projected events with time, depth, magnitude and along-trace distance), and `data/zones/<NAME>.csv` has one row per event (`time_utc, lat, lon, depth_km, mag, along_km`). The zone index at `/zones/` lists every zone with its event count, largest event and trace length.
 
 ## News reports
 

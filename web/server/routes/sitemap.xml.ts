@@ -29,17 +29,22 @@ export default defineEventHandler(async (event) => {
   const latest = await readJson(`${dataDir}/latest.json`);
   const archive = await readJson(`${dataDir}/archive/index.json`);
   const news = await readJson(`${dataDir}/news/index.json`);
+  const zones = await readJson(`${dataDir}/zones.json`);
   const updated: string | undefined = latest?.generated_at;
 
   const urls: { path: string; lastmod?: string }[] = [
     { path: "/", lastmod: updated },
     { path: "/map/", lastmod: updated },
+    { path: "/zones/", lastmod: zones?.generated_at },
     { path: "/news/", lastmod: news?.generated_at },
     { path: "/stats/", lastmod: updated },
     { path: "/archive/", lastmod: archive?.generated_at },
     { path: "/downloads/", lastmod: updated },
     { path: "/about/" },
   ];
+  for (const z of (zones?.zones ?? []) as { name: string }[]) {
+    urls.push({ path: `/zones/${z.name}/`, lastmod: zones.generated_at });
+  }
   for (const m of (archive?.months ?? []) as MonthInfo[]) {
     if (m.events < MIN_INDEXED_EVENTS) continue;
     const [y, mo] = m.month.split("-").map(Number);

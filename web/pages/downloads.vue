@@ -72,6 +72,10 @@ ORDER BY time_utc DESC LIMIT 20;</pre>
             <span class="text-fez-400">: the 21 monitored zones and their buffer widths.</span>
           </li>
           <li>
+            <a :href="`${base}data/zones.json`" class="text-fez-100 underline decoration-fez-600 underline-offset-4 hover:text-fez-50">zones.json</a>
+            <span class="text-fez-400">: per-zone profiles: every zone event projected onto its trace, one CSV per zone under data/zones/.</span>
+          </li>
+          <li>
             <NuxtLink to="/archive" class="text-fez-100 underline decoration-fez-600 underline-offset-4 hover:text-fez-50">Monthly archive</NuxtLink>
             <span class="text-fez-400">: every stored event, one CSV file per calendar month.</span>
           </li>

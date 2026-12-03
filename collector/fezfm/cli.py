@@ -16,10 +16,14 @@ DEFAULT_SITE = "https://fezfm.feztool.com/"
 
 def main(argv: list[str] | None = None) -> None:
     ap = argparse.ArgumentParser(prog="fezfm", description="FEZfm earthquake collector")
-    ap.add_argument("--db", default=DEFAULT_DB, help="DuckDB file (default: %(default)s)")
+    # --db on the main parser and on every subparser, so it works before or
+    # after the command. argparse would otherwise ignore it after the
+    # subcommand and silently open the default database.
+    ap.add_argument("--db", default=argparse.SUPPRESS, help=f"DuckDB file (default: {DEFAULT_DB})")
     sub = ap.add_subparsers(dest="cmd", required=True)
 
     c = sub.add_parser("collect", help="fetch the last 2 days from every source and rebuild events")
+    c.add_argument("--db", default=argparse.SUPPRESS, help=argparse.SUPPRESS)
     c.add_argument("--source", action="append", choices=list(pipeline.SOURCE_MODULES), help="limit to a source")
     c.add_argument(
         "--snapshot",
@@ -29,18 +33,22 @@ def main(argv: list[str] | None = None) -> None:
     )
 
     b = sub.add_parser("backfill", help="seed history")
+    b.add_argument("--db", default=argparse.SUPPRESS, help=argparse.SUPPRESS)
     b.add_argument("--days", type=int, default=30)
     b.add_argument("--source", action="append", choices=list(pipeline.SOURCE_MODULES))
 
     e = sub.add_parser("export", help="write site data files")
+    e.add_argument("--db", default=argparse.SUPPRESS, help=argparse.SUPPRESS)
     e.add_argument("--out", default=DEFAULT_OUT)
     e.add_argument("--site-url", default=DEFAULT_SITE)
     e.add_argument("--db-url", default=None, help="public URL of the full DuckDB file")
 
     k = sub.add_parser("import-kml", help="replace approximate zone traces with Faultiuo KML files")
+    k.add_argument("--db", default=argparse.SUPPRESS, help=argparse.SUPPRESS)
     k.add_argument("kml_dir", type=Path, help="e.g. ~/GMTdata/KML/Time_Section")
 
     w = sub.add_parser("waveform", help="download waveform data for one event from IRIS FDSN")
+    w.add_argument("--db", default=argparse.SUPPRESS, help=argparse.SUPPRESS)
     w.add_argument("event_id", help="e.g. usgs:us6000uei4")
     w.add_argument("--out", type=Path, default="waveforms", help="output directory (default: %(default)s)")
     w.add_argument("--before", type=float, default=waveforms.DEFAULT_BEFORE, help="seconds before the origin")
@@ -56,7 +64,7 @@ def main(argv: list[str] | None = None) -> None:
         print("replaced:", ", ".join(faults.import_kml(args.kml_dir.expanduser())) or "none")
         return
 
-    con = db.connect(args.db)
+    con = db.connect(getattr(args, "db", DEFAULT_DB))
     try:
         if args.cmd == "collect":
             result = pipeline.run(con, args.source, args.snapshot)
