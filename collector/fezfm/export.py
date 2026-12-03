@@ -20,7 +20,7 @@ SCHEDULE_MINUTES = 30
 EVENT_COLUMNS = [
     "event_id", "time_utc", "lat", "lon", "depth_km", "mag", "mag_type", "place", "preferred_source",
     "sources", "urls", "in_iran_region", "fault_zone", "fault_distance_km", "significant", "sequence",
-    "cmt_name", "cmt_mw", "cmt_strike", "cmt_dip", "cmt_rake",
+    "cmt_name", "cmt_mw", "cmt_strike", "cmt_dip", "cmt_rake", "cmt_source", "cmt_url",
 ]
 
 
@@ -37,18 +37,28 @@ def _with_country(e: dict) -> dict:
     return e
 
 
+def _waveform_ids(out_dir: Path) -> set[str]:
+    """Event ids that have a trace plot under data/waveforms/ (written by `fezfm waveforms`)."""
+    return {p.stem.replace("_", ":", 1) for p in (out_dir / "waveforms").glob("*.svg")}
+
+
+def _items(events: list[dict], out_dir: Path) -> list[dict]:
+    wf = _waveform_ids(out_dir)
+    return [feed.item(e, wf) for e in events]
+
+
 def _daily(con: duckdb.DuckDBPyConnection, now: datetime) -> list[dict]:
     rows = con.execute(
         """
         SELECT CAST(time_utc AS DATE) AS day,
-               count(*) FILTER (WHERE in_iran_region)            AS region,
-               count(*) FILTER (WHERE NOT in_iran_region)        AS world,
+               count(*) FILTER (WHERE fault_zone IS NOT NULL)    AS zone,
+               count(*) FILTER (WHERE fault_zone IS NULL)        AS world,
                count(*) FILTER (WHERE significant)               AS significant
         FROM events WHERE time_utc >= ? GROUP BY day ORDER BY day
         """,
         [now - timedelta(days=30)],
     ).fetchall()
-    return [{"day": str(d), "region": r, "world": w, "significant": s} for d, r, w, s in rows]
+    return [{"day": str(d), "zone": z, "world": w, "significant": s} for d, z, w, s in rows]
 
 
 def _archive(con: duckdb.DuckDBPyConnection, out_dir: Path, now: datetime) -> list[dict]:
@@ -58,24 +68,24 @@ def _archive(con: duckdb.DuckDBPyConnection, out_dir: Path, now: datetime) -> li
     months = con.execute(
         """
         SELECT strftime(time_utc, '%Y-%m') AS month, count(*) AS events,
-               count(*) FILTER (WHERE in_iran_region) AS region, count(*) FILTER (WHERE significant) AS significant
+               count(*) FILTER (WHERE fault_zone IS NOT NULL) AS zone, count(*) FILTER (WHERE significant) AS significant
         FROM events GROUP BY month ORDER BY month DESC
         """
     ).fetchall()
     index = []
-    for month, n, region, sig in months:
+    for month, n, zone, sig in months:
         start = datetime.strptime(month, "%Y-%m")
         end = (start + timedelta(days=32)).replace(day=1)
         rows = con.execute(
             f"SELECT {', '.join(EVENT_COLUMNS)} FROM events WHERE time_utc >= ? AND time_utc < ? ORDER BY time_utc DESC",
             [start, end],
         ).fetchall()
-        events = [feed.item(_with_country(dict(zip(EVENT_COLUMNS, r)))) for r in rows]
+        events = _items([_with_country(dict(zip(EVENT_COLUMNS, r))) for r in rows], out_dir)
         (arc / f"{month}.json").write_text(json.dumps({"month": month, "events": events}, separators=(",", ":")), encoding="utf-8")
         query = f"""{CSV_SELECT} WHERE time_utc >= TIMESTAMP '{start.isoformat(sep=' ')}'
                     AND time_utc < TIMESTAMP '{end.isoformat(sep=' ')}' ORDER BY time_utc DESC"""
         con.execute(f"COPY ({query}) TO '{arc / f'{month}.csv'}' (HEADER, DELIMITER ',')")
-        index.append({"month": month, "events": n, "region": region, "significant": sig})
+        index.append({"month": month, "events": n, "zone": zone, "significant": sig})
     (arc / "index.json").write_text(json.dumps({"generated_at": feed.z(now), "months": index}, separators=(",", ":")), encoding="utf-8")
     return index
 
@@ -103,6 +113,10 @@ def _geojson(events: list[dict]) -> dict:
                     "sequence": e["sequence"],
                     "cmt_name": e["cmt_name"],
                     "cmt_mw": e["cmt_mw"],
+                    "beachball": (
+                        f"beachballs/{beachball.file_name(e['cmt_source'] or 'gcmt', e['cmt_name'])}"
+                        if e["cmt_name"] and e["cmt_strike"] is not None else None
+                    ),
                 },
             }
             for e in events
@@ -112,23 +126,30 @@ def _geojson(events: list[dict]) -> dict:
 
 CSV_SELECT = """SELECT event_id, strftime(time_utc, '%Y-%m-%dT%H:%M:%SZ') AS time_utc, lat, lon, depth_km, mag,
     mag_type, place, preferred_source, array_to_string(sources, ';') AS sources, in_iran_region,
-    fault_zone, fault_distance_km, significant, sequence, cmt_name, cmt_mw, cmt_strike, cmt_dip, cmt_rake
+    fault_zone, fault_distance_km, significant, sequence, cmt_name, cmt_mw, cmt_strike, cmt_dip, cmt_rake,
+    cmt_source
     FROM events"""
 
 
 def _beachballs(con: duckdb.DuckDBPyConnection, out_dir: Path) -> int:
-    """One SVG per CMT solution, for the map markers and event cards."""
+    """One SVG per mechanism, for the map markers and event cards."""
     bb = out_dir / "beachballs"
     bb.mkdir(exist_ok=True)
     rows = con.execute(
-        "SELECT cmt_name, cmt_strike, cmt_dip, cmt_rake FROM events "
+        "SELECT cmt_name, cmt_strike, cmt_dip, cmt_rake, coalesce(cmt_source, 'gcmt') FROM events "
         "WHERE cmt_name IS NOT NULL AND cmt_strike IS NOT NULL ORDER BY cmt_name"
     ).fetchall()
-    written = 0
-    for name, strike, dip, rake in rows:
-        (bb / f"{name}.svg").write_text(beachball.beachball_svg(strike, dip, rake), encoding="utf-8")
-        written += 1
-    return written
+    written = set()
+    for name, strike, dip, rake, source in rows:
+        fname = beachball.file_name(source, name)
+        (bb / fname).write_text(beachball.beachball_svg(strike, dip, rake), encoding="utf-8")
+        written.add(fname)
+    # The directory is regenerated on every run, so drop files of solutions
+    # that are no longer attached.
+    for old in bb.glob("*.svg"):
+        if old.name not in written:
+            old.unlink()
+    return len(written)
 
 
 def _stats(con: duckdb.DuckDBPyConnection, out_dir: Path, now: datetime) -> None:
@@ -166,12 +187,12 @@ def _news(con: duckdb.DuckDBPyConnection, out_dir: Path, now: datetime) -> int:
     months = con.execute(
         """
         SELECT strftime(time_utc, '%Y-%m') AS month, count(*) AS events,
-               count(*) FILTER (WHERE in_iran_region) AS region, count(*) FILTER (WHERE significant) AS significant
+               count(*) FILTER (WHERE fault_zone IS NOT NULL) AS zone, count(*) FILTER (WHERE significant) AS significant
         FROM events GROUP BY month ORDER BY month DESC
         """
     ).fetchall()
     index = []
-    for month, n, region, sig in months:
+    for month, n, zone, sig in months:
         start = datetime.strptime(month, "%Y-%m")
         end = (start + timedelta(days=32)).replace(day=1)
         rows = con.execute(
@@ -179,34 +200,33 @@ def _news(con: duckdb.DuckDBPyConnection, out_dir: Path, now: datetime) -> int:
             [start, end],
         ).fetchall()
         events = [_with_country(dict(zip(EVENT_COLUMNS, r))) for r in rows]
-        regional = [e for e in events if e["in_iran_region"]]
-        world = [e for e in events if not e["in_iran_region"]]
+        in_zone = [e for e in events if e["fault_zone"]]
+        world = [e for e in events if not e["fault_zone"]]
 
         def largest_of(evs: list[dict]) -> dict | None:
             evs = [e for e in evs if e["mag"] is not None]
             return feed.item(max(evs, key=lambda e: e["mag"])) if evs else None
 
         zones = {}
-        for e in regional:
-            if e["fault_zone"]:
-                z = zones.setdefault(e["fault_zone"], {"zone": e["fault_zone"], "n": 0, "largest": 0.0})
-                z["n"] += 1
-                z["largest"] = max(z["largest"], e["mag"] or 0.0)
+        for e in in_zone:
+            z = zones.setdefault(e["fault_zone"], {"zone": e["fault_zone"], "n": 0, "largest": 0.0})
+            z["n"] += 1
+            z["largest"] = max(z["largest"], e["mag"] or 0.0)
         seqs = stats.find_sequences(events)
         for s in seqs:
             s["t"] = feed.z(s.pop("time_utc"))
-        notable = [feed.item(e) for e in events if feed.notable(e)]
+        notable = _items([e for e in events if feed.notable(e)], out_dir)
         report = {
             "month": month,
             "generated_at": feed.z(now),
             "overview": {
                 "events": n,
-                "region": region,
-                "world": n - region,
+                "zone": zone,
+                "outside": n - zone,
                 "significant": sig,
                 "sources": sorted({s for e in events for s in e["sources"]}),
             },
-            "largest": {"world": largest_of(world), "region": largest_of(regional)},
+            "largest": {"world": largest_of(world), "zone": largest_of(in_zone)},
             "sequences": seqs,
             "zones": sorted(zones.values(), key=lambda z: (-z["n"], z["zone"])),
             "notable": notable,
@@ -216,7 +236,7 @@ def _news(con: duckdb.DuckDBPyConnection, out_dir: Path, now: datetime) -> int:
             {
                 "month": month,
                 "events": n,
-                "region": region,
+                "zone": zone,
                 "significant": sig,
                 "sequences": len(seqs),
                 "largest": report["largest"]["world"],
@@ -245,8 +265,8 @@ def _atom(events: list[dict], now: datetime, site_url: str) -> str:
     return f"""<?xml version="1.0" encoding="utf-8"?>
 <feed xmlns="http://www.w3.org/2005/Atom">
   <id>{escape(site_url)}</id>
-  <title>FEZfm earthquake monitor</title>
-  <subtitle>Significant earthquakes worldwide and M3.5+ in Iran and adjacent areas, from USGS and EMSC.</subtitle>
+  <title>FEZfm fault monitoring</title>
+  <subtitle>Significant earthquakes, active sequences and M3.5+ events in the monitored fault zones, from USGS, EMSC and ISC.</subtitle>
   <updated>{feed.z(now)}</updated>
   <link href="{escape(site_url)}"/>
   <author><name>FEZtool</name></author>
@@ -265,7 +285,7 @@ def export(con: duckdb.DuckDBPyConnection, out_dir: Path, site_url: str, db_url:
     latest = {
         "generated_at": feed.z(now),
         "schedule_minutes": SCHEDULE_MINUTES,
-        "region": IRAN_REGION,
+        "region_box": IRAN_REGION,
         "world_min_mag": WORLD_MIN_MAG,
         "sources": [
             {
@@ -281,7 +301,7 @@ def export(con: duckdb.DuckDBPyConnection, out_dir: Path, site_url: str, db_url:
         "zones_approximate": any(zn.approximate for zn in faults.load_zones()),
         "db_url": db_url,
         "daily": _daily(con, now),
-        "events": [feed.item(e) for e in recent],
+        "events": _items(recent, out_dir),
     }
     (out_dir / "latest.json").write_text(json.dumps(latest, separators=(",", ":")), encoding="utf-8")
 
@@ -293,6 +313,12 @@ def export(con: duckdb.DuckDBPyConnection, out_dir: Path, site_url: str, db_url:
         since = now - span
         evs = _events(con, since)
         counts[name] = len(evs)
+        # Same event records the site itself uses (feed items), one file per window.
+        (dl / f"events_{name}.json").write_text(
+            json.dumps({"window": name, "generated_at": feed.z(now), "events": _items(evs, out_dir)},
+                       separators=(",", ":")),
+            encoding="utf-8",
+        )
         (dl / f"events_{name}.geojson").write_text(json.dumps(_geojson(evs), separators=(",", ":")), encoding="utf-8")
         query = f"{CSV_SELECT} WHERE time_utc >= TIMESTAMP '{since.isoformat(sep=' ')}' ORDER BY time_utc DESC"
         con.execute(f"COPY ({query}) TO '{dl / f'events_{name}.csv'}' (HEADER, DELIMITER ',')")
@@ -311,3 +337,5 @@ def export(con: duckdb.DuckDBPyConnection, out_dir: Path, site_url: str, db_url:
         "zones": zone_count,
         "beachballs": beachballs,
     }
+
+

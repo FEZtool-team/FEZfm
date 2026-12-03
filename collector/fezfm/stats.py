@@ -294,7 +294,12 @@ def find_sequences(events: list[dict], main_min_mag: float = MAIN_MIN_MAG, min_n
 
 
 def report(con, now: datetime) -> dict:
-    """The whole stats payload (data/stats.json): GR fits per region plus sequences."""
+    """The whole stats payload (data/stats.json): GR fits worldwide and in the monitored zones, plus sequences.
+
+    The two fits compare the whole catalogue with the events that fall inside a
+    monitored fault zone. The zone subset is small, so its Mc usually sits at a
+    higher magnitude; the page shows each fit's own Mc.
+    """
     cols = (
         "event_id", "time_utc", "lat", "lon", "depth_km", "mag", "mag_type", "place",
         "preferred_source", "in_iran_region", "fault_zone", "significant",
@@ -304,10 +309,9 @@ def report(con, now: datetime) -> dict:
     ).fetchall()
     events = [dict(zip(cols, r)) for r in rows]
     span = (now - events[0]["time_utc"]).total_seconds() / 86400.0 if events else 0.0
-    region = [e for e in events if e["in_iran_region"]]
-    world = [e for e in events if not e["in_iran_region"]]
-    region_gr = b_value([e["mag"] for e in region], days=span)
-    world_gr = b_value([e["mag"] for e in world], days=span)
+    zones = [e for e in events if e["fault_zone"]]
+    world_gr = b_value([e["mag"] for e in events], days=span)
+    zones_gr = b_value([e["mag"] for e in zones], days=span)
     if world_gr and world_gr["mc_method"] == "maximum curvature" and world_gr["mc"] == round(WORLD_FLOOR + DM / 2, 2):
         world_gr["note"] = (
             "Mc sits at the M2.5 collection floor: real-time global catalogues are only "
@@ -316,9 +320,9 @@ def report(con, now: datetime) -> dict:
     return {
         "n": len(events),
         "window_days": round(span, 1),
-        "region": {"n": len(region), "gr": region_gr},
+        "zones": {"n": len(zones), "gr": zones_gr},
         "world": {
-            "n": len(world),
+            "n": len(events),
             "gr": world_gr,
             "collection_floor": WORLD_FLOOR,
         },

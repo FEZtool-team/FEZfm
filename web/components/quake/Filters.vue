@@ -85,20 +85,58 @@
         <option v-for="(label, key) in SOURCE_LABELS" :key="key" :value="key">Reported by {{ label }}</option>
       </select>
     </template>
+
+    <button
+      v-if="filtered"
+      type="button"
+      class="flex items-center gap-1 rounded-full border border-glass-strong px-3 py-1 text-xs text-fez-200 transition-colors hover:border-fez-400 hover:text-fez-50"
+      title="Reset every filter to its default"
+      @click="reset()"
+    >
+      <CloseIcon class="text-sm" aria-hidden="true" />
+      Clear
+    </button>
+
+    <template v-if="exportable">
+      <button
+        type="button"
+        class="rounded-full border border-glass-strong px-3 py-1 text-xs text-fez-200 transition-colors hover:border-fez-400 hover:text-fez-50"
+        :title="`Download the ${shown.length} events matching the current filters`"
+        @click="exportView('csv')"
+      >Export CSV</button>
+      <button
+        type="button"
+        class="rounded-full border border-glass-strong px-3 py-1 text-xs text-fez-200 transition-colors hover:border-fez-400 hover:text-fez-50"
+        :title="`Download the ${shown.length} events matching the current filters`"
+        @click="exportView('json')"
+      >Export JSON</button>
+    </template>
   </div>
 </template>
 
 <script setup lang="ts">
+import CloseIcon from "~icons/material-symbols-light/close-rounded";
 import type { Quake } from "~/composables/useQuakes";
 
-// `more` adds depth, event type and source; `hideWindow` is for pages with their own time range.
+// `more` adds depth, event type and source; `hideWindow` is for pages with their own time range;
+// `exportable` adds the CSV/JSON buttons for the filtered view.
 // `events` lists the countries to offer (default: the loaded feed in the current time window).
-const props = withDefaults(defineProps<{ more?: boolean; hideWindow?: boolean; events?: Quake[] }>(), {
-  more: false,
-  hideWindow: false,
-  events: undefined,
-});
-const { latest, now, win, countries, minMag, depth, flag, source } = useQuakes();
+const props = withDefaults(
+  defineProps<{ more?: boolean; hideWindow?: boolean; exportable?: boolean; events?: Quake[] }>(),
+  { more: false, hideWindow: false, exportable: false, events: undefined }
+);
+const { latest, now, win, countries, minMag, depth, flag, source, isFiltered, reset } = useQuakes();
+const allFiltered = useQuakes().filtered;
+// Rows the export writes: the page's own list, or the feed under the current filters.
+const shown = computed(() => props.events ?? allFiltered.value);
+const filtered = computed(() => isFiltered(!props.hideWindow));
+
+const exportView = (format: "csv" | "json") => {
+  const stamp = new Date().toISOString().slice(0, 16).replace(/[-:T]/g, "");
+  const rows = shown.value;
+  if (format === "csv") downloadText(eventsToCsv(rows), `fezfm_events_${stamp}.csv`, "text/csv;charset=utf-8");
+  else downloadText(eventsToJson(rows), `fezfm_events_${stamp}.json`, "application/json");
+};
 const open = ref(false);
 const countryLabel = computed(() => {
   if (countries.value.length === 0) return "All countries";

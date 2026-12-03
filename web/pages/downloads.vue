@@ -3,11 +3,17 @@
     <h1 class="text-3xl font-bold text-fez-50">Data</h1>
     <p class="paragraph mt-3 max-w-2xl text-sm">
       Every file below is rebuilt each time the collector runs (every 30 minutes). Times are UTC. One row is one
-      earthquake after merging reports from USGS, EMSC and ISC (and IRSC for earlier events).
+      earthquake after merging reports from USGS, EMSC and ISC (and IRSC for earlier events), every format from the
+      same DuckDB table.
     </p>
 
     <section class="mt-8" aria-labelledby="files">
       <h2 id="files" class="text-lg font-semibold text-fez-100">Event files</h2>
+      <p class="paragraph mt-1 text-sm">
+        CSV and JSON (the same event records the site loads) for each window, plus GeoJSON for maps and Parquet for
+        columnar analysis. For a list that matches the filters you set, use <strong class="font-medium text-fez-100">Export CSV</strong>
+        or <strong class="font-medium text-fez-100">Export JSON</strong> on the feed and map pages.
+      </p>
       <div class="mt-3 overflow-x-auto rounded-lg border border-glass">
         <table class="w-full text-left text-sm">
           <thead class="border-b border-glass text-xs text-fez-400">
@@ -52,7 +58,7 @@
         <p v-else class="mt-4 text-xs text-fez-500">Available once the scheduled collector has published it.</p>
         <pre class="mt-4 overflow-x-auto rounded-md bg-fez-950 p-3 text-xs text-fez-300">duckdb fezfm.duckdb
 SELECT time_utc, mag, place, sources
-FROM events WHERE in_iran_region
+FROM events WHERE fault_zone IS NOT NULL
 ORDER BY time_utc DESC LIMIT 20;</pre>
       </div>
 
@@ -61,7 +67,7 @@ ORDER BY time_utc DESC LIMIT 20;</pre>
         <ul class="mt-3 space-y-2.5 text-sm">
           <li>
             <a :href="`${base}data/feed.xml`" class="text-fez-100 underline decoration-fez-600 underline-offset-4 hover:text-fez-50">Atom feed</a>
-            <span class="text-fez-400">: significant events, active sequences, and M3.5+ in the Iran region.</span>
+            <span class="text-fez-400">: significant events and active sequences.</span>
           </li>
           <li>
             <a :href="`${base}data/latest.json`" class="text-fez-100 underline decoration-fez-600 underline-offset-4 hover:text-fez-50">latest.json</a>
@@ -77,7 +83,7 @@ ORDER BY time_utc DESC LIMIT 20;</pre>
           </li>
           <li>
             <NuxtLink to="/archive" class="text-fez-100 underline decoration-fez-600 underline-offset-4 hover:text-fez-50">Monthly archive</NuxtLink>
-            <span class="text-fez-400">: every stored event, one CSV file per calendar month.</span>
+            <span class="text-fez-400">: every stored event, one CSV and one JSON file per calendar month.</span>
           </li>
           <li>
             <a :href="`${base}layers/gem_active_faults.geojson`" class="text-fez-100 underline decoration-fez-600 underline-offset-4 hover:text-fez-50">gem_active_faults.geojson</a>
@@ -102,8 +108,8 @@ ORDER BY time_utc DESC LIMIT 20;</pre>
     </section>
 
     <p class="mt-10 text-xs text-fez-500">
-      Use of the data: credit the original agencies (IRSC, University of Tehran; USGS; EMSC) and FEZfm. FEZfm is a
-      research tool, not an official earthquake warning service.
+      Use of the data: credit the original agencies (USGS, EMSC, ISC, and IRSC for earlier events) and FEZfm. FEZfm
+      is a research tool, not an official earthquake warning service.
     </p>
   </div>
 </template>
@@ -130,7 +136,7 @@ const windows = [
   { key: "7d", label: "Last 7 days" },
   { key: "30d", label: "Last 30 days" },
 ];
-const formats = ["csv", "geojson", "parquet"];
+const formats = ["csv", "json", "geojson", "parquet"];
 const columns = [
   ["event_id", "Preferred source and its event id, e.g. irsc:213507."],
   ["time_utc", "Origin time, UTC."],
@@ -139,20 +145,21 @@ const columns = [
   ["mag, mag_type", "Magnitude and its type as reported by the preferred source."],
   ["place", "Location description from the preferred source."],
   ["country", "Country of the epicentre, or the nearest within about 150 km offshore (GeoJSON and site data only)."],
-  ["preferred_source", "USGS, then EMSC; IRSC first inside the Iran region for earlier events."],
+  ["preferred_source", "USGS, then EMSC, then ISC; IRSC first inside its region box for earlier events."],
   ["sources", "Every source that reported the event."],
-  ["in_iran_region", "Inside IRSC's box for Iran and adjacent areas (lat 24-41, lon 42-64)."],
+  ["in_iran_region", "Inside the IRSC region box (lat 24-41, lon 42-64). Historical column name."],
   ["fault_zone", "Monitored fault zone whose buffer contains the epicentre, if any."],
   ["fault_distance_km", "Distance from the zone trace."],
-  ["significant", "M5+ worldwide, or M4+ in the Iran region."],
+  ["significant", "M5 or larger, or M4 or larger inside the region box."],
+  ["cmt_source, cmt_mw, cmt_strike, cmt_dip, cmt_rake", "Focal mechanism (first nodal plane) and Mw, from the USGS moment tensors or GCMT."],
   ["sequence", "5 or more events within 25 km in the 6 hours up to this event."],
 ];
 
 usePageSeo({
   path: "/downloads/",
-  title: "Earthquake data downloads: CSV, GeoJSON, Parquet | FEZfm",
+  title: "Earthquake data downloads: CSV, JSON, GeoJSON, Parquet | FEZfm",
   description:
-    "Earthquakes in Iran and worldwide for the last 2 hours to 30 days as CSV, GeoJSON or Parquet, plus an Atom feed, fault-zone layers and the full DuckDB database.",
+    "Earthquakes worldwide for the last 2 hours to 30 days as CSV, JSON, GeoJSON or Parquet, plus an Atom feed, fault-zone layers and the full DuckDB database.",
 });
 
 const oldest = computed(() => archive.value?.months.at(-1)?.month);
@@ -161,13 +168,13 @@ useJsonLd(() => [
   {
     "@type": "Dataset",
     "@id": `${site}/downloads/#dataset`,
-    name: "FEZfm earthquake data, Iran and worldwide",
+    name: "FEZfm earthquake data, worldwide",
     description:
-      "Earthquakes from USGS, EMSC and ISC reports, merged into one row per earthquake and rebuilt every 30 minutes. Every event in Iran and adjacent areas is kept; elsewhere M2.5 and above. Each row has its country, monitored fault zone, and significant and active-sequence flags.",
+      "Earthquakes from USGS, EMSC and ISC reports, merged into one row per earthquake and rebuilt every 30 minutes. Every event inside the region box is kept; elsewhere M2.5 and above. Each row has its country, focal mechanism, monitored fault zone, and significant and active-sequence flags.",
     url: `${site}/downloads/`,
     ...(downloads.value ? { dateModified: downloads.value.generated_at } : {}),
     ...(oldest.value ? { temporalCoverage: `${oldest.value}-01/..` } : {}),
-    ...datasetBase(["usgs", "emsc", "irsc"]),
+    ...datasetBase(),
     distribution: [
       ...windows.flatMap((w) =>
         formats.map((f) => download(`${site}/data/downloads/events_${w.key}.${f}`, `${w.label}, ${f.toUpperCase()}`))
