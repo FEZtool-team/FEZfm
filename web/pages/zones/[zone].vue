@@ -9,8 +9,11 @@
       <h1 class="mt-3 text-3xl font-bold text-fez-50 sm:text-4xl">{{ zoneLabel(zone.name) }} fault zone</h1>
     <p class="paragraph mt-3 max-w-3xl text-sm">
       {{ zone.n.toLocaleString("en-GB") }} stored events inside the {{ zone.width_km }} km buffer, projected onto the
-      zone trace<template v-if="zone.approximate"> (the trace is approximate until the original KML is added)</template>.
+      zone trace<template v-if="zone.approximate"> (approximate trace)</template>.
       Each point's position along the trace is its distance in km from the start of the trace.
+    </p>
+    <p v-if="zone.source" class="mt-2 max-w-3xl text-xs text-fez-500">
+      Trace: {{ zone.source }}.
     </p>
 
     <dl class="mt-6 grid grid-cols-2 gap-3 lg:grid-cols-5">

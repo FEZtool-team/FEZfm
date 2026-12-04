@@ -11,6 +11,7 @@ https://earthquake.usgs.gov/fdsnws/event/1/ (ProductType=moment-tensor)
 from __future__ import annotations
 
 import math
+import time
 from datetime import datetime, timezone
 
 import httpx
@@ -147,43 +148,59 @@ def _dual(strike: float, dip: float, rake: float) -> tuple[float, float, float]:
     return _sdr(list(slip), list(n))
 
 
-# The FDSN summary query carries no products, so the events are found there
-# first and their moment-tensor products read from each event's detail page.
-EVENTS_PER_DETAIL = 10
+# The FDSN summary query carries no products, so the events that have a
+# moment-tensor product are found there first and the product itself is read
+# from each event's detail page.
 # Moment tensors are published for events of about this magnitude and above.
 MIN_MAG = 4.0
 # Event details with their products, one id per request.
 DETAIL_URL = "https://earthquake.usgs.gov/earthquakes/feed/v1.0/detail/{id}.geojson"
+# A run reads details for at most this many events, newest first; the rest are
+# picked up by later runs. Together with the pause this keeps every run short
+# and inside USGS's rate limits.
+MAX_DETAILS = 150
+DETAIL_PAUSE = 0.25
 
 
-def _detail_features(client: httpx.Client, ids: list[str]) -> list[dict]:
-    """Event features (with products) for a batch of ids; events without a page are skipped."""
-    out = []
-    for eid in ids:
-        r = get(client, DETAIL_URL.format(id=eid), {}, waits=(5, 20))
-        if r.status_code != 200:
-            continue
-        f = r.json()
-        out.append({"type": "Feature", "id": f.get("id", eid), "geometry": f.get("geometry"), "properties": f.get("properties") or {}})
-    return out
+def fetch(client: httpx.Client, start: datetime, end: datetime, known: set[str] | None = None) -> list[Cmt]:
+    """Moment-tensor solutions for the window.
 
-
-def fetch(client: httpx.Client, start: datetime, end: datetime) -> list[Cmt]:
+    ``known`` lists USGS event ids whose solution is already stored; their
+    detail pages are skipped. Detail requests are paced and stop for the run
+    when USGS answers 429 (the next scheduled run resumes where this one
+    stopped). An id is stored only once its solution parses, so an event whose
+    product was still being posted (404) is simply tried again next run.
+    """
     r = get(client, URL, {
         "format": "geojson",
         "starttime": iso(start),
         "endtime": iso(end),
         "minmagnitude": MIN_MAG,
+        "producttype": "moment-tensor",
         "orderby": "time-asc",
         "limit": 20000,
     })
     if r.status_code == 204:
         return []
     r.raise_for_status()
-    ids = [f["id"] for f in r.json().get("features", [])]
+    ids = [f["id"] for f in r.json().get("features", []) if f["id"] not in (known or set())]
     out: list[Cmt] = []
-    for i in range(0, len(ids), EVENTS_PER_DETAIL):
-        for f in _detail_features(client, ids[i:i + EVENTS_PER_DETAIL]):
-            if "moment-tensor" in (f.get("properties") or {}).get("products", {}):
-                out.extend(parse({"features": [f]}))
+    for i, eid in enumerate(reversed(ids)):  # newest first, so a cap keeps the latest solutions
+        if i >= MAX_DETAILS:
+            break
+        time.sleep(DETAIL_PAUSE)
+        r = get(client, DETAIL_URL.format(id=eid), {}, waits=())
+        if r.status_code == 429:
+            break
+        if r.status_code != 200:
+            continue
+        f = r.json()
+        feature = {
+            "type": "Feature",
+            "id": f.get("id", eid),
+            "geometry": f.get("geometry"),
+            "properties": f.get("properties") or {},
+        }
+        if "moment-tensor" in (feature.get("properties") or {}).get("products", {}):
+            out.extend(parse({"features": [feature]}))
     return out

@@ -67,7 +67,8 @@
     <p class="mt-8 max-w-3xl text-xs text-fez-500">
       Core-zone traces come from published fault locations and are marked approximate until the original KML traces
       are added; buffers are FEZfm's widths. The regional zones are published traces from the GEM Global
-      Active Faults database and EDSF13 (SHARE), buffered for monitoring. Events are the merged USGS, EMSC and ISC
+      Active Faults database, EDSF13 (SHARE), the Bird (2003) PB2002 plate boundaries and the HKGS 1:100,000
+      geological map, buffered for monitoring. Events are the merged USGS, EMSC and ISC
       catalogue (<NuxtLink to="/about" class="underline decoration-fez-600 underline-offset-4 hover:text-fez-50">sources and method</NuxtLink>),
       projected onto the nearest zone trace inside its buffer.
     </p>
@@ -116,7 +117,7 @@ usePageSeo({
   path: "/zones/",
   title: "Fault-zone seismicity profiles: plan maps, time and depth sections | FEZfm",
   description:
-    "37 monitored fault zones across East Asia, the Middle East, Europe and America, each with a plan map and time and depth sections built from the merged USGS, EMSC and ISC earthquake catalogue.",
+    "40 monitored fault zones across East Asia, the Middle East, Europe and America, each with a plan map and time and depth sections built from the merged USGS, EMSC and ISC earthquake catalogue.",
 });
 useJsonLd(() => [
   organization,

@@ -77,7 +77,11 @@ def collect_cmts(
     for mod in (gcmt, usgs_mt):
         started = utcnow()
         try:
-            cmts = mod.fetch(client, start, end)
+            if mod is usgs_mt:
+                known = set(db.cmt_names(con, usgs_mt.NAME))
+                cmts = mod.fetch(client, start, end, known)
+            else:
+                cmts = mod.fetch(client, start, end)
             n_new = db.upsert_cmts(con, cmts, started)
             db.log_run(con, mod.NAME, started, utcnow(), True, len(cmts), n_new, None)
             log.info("%s: %d solutions, %d new", mod.NAME, len(cmts), n_new)
@@ -201,12 +205,15 @@ def backfill_mechanisms(con: duckdb.DuckDBPyConnection, start: datetime, end: da
     The attach pass is re-run by every later scheduled run.
     """
     client = make_client()
+    known = set(db.cmt_names(con, usgs_mt.NAME))
     rows: list = []
     t = start
     try:
         while t < end:
             t2 = min(t + timedelta(days=30), end)
-            rows.extend(usgs_mt.fetch(client, t, t2))
+            batch = usgs_mt.fetch(client, t, t2, known)
+            rows.extend(batch)
+            known |= {c.name for c in batch}
             t = t2
     finally:
         client.close()

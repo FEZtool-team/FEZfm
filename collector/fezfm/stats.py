@@ -21,6 +21,7 @@ from __future__ import annotations
 import math
 from datetime import datetime, timedelta
 
+from .etas import HORIZONS, M0, fit as etas_fit_model, forecast_ci
 from .geo import haversine_km
 
 DM = 0.1  # magnitude bin width; magnitudes are reported to 0.1
@@ -288,9 +289,65 @@ def find_sequences(events: list[dict], main_min_mag: float = MAIN_MIN_MAG, min_n
                 "floor": round(floor, 1),
                 "omori": omori_fit(times, t_days),
                 "t_hours": [round(t * 24, 2) for t in times[:500]],
+                "aft_mags": [e["mag"] for e in aft],
             }
         )
     return seqs
+
+
+def _sequence_etas(seq: dict, span: float, first_utc: datetime, fit: dict) -> dict | None:
+    """The catalog-fitted ETAS model conditioned on one sequence's history.
+
+    The forecast has no background term (the sequence is the source of its
+    own aftershocks) and starts from ``span``, i.e. now. Aftershocks below M0
+    still enter the history, with the model's productivity weight
+    exp(alpha (M - M0)) so they trigger less.
+    """
+    t_main = (seq["time_utc"] - first_utc).total_seconds() / 86400.0
+    t_tr = [t_main] + [t_main + th / 24.0 for th in seq["t_hours"]]
+    m_tr = [seq["mag"]] + list(seq["aft_mags"])
+    out = {}
+    for h in HORIZONS:
+        n, lo, hi = forecast_ci(t_tr, m_tr, fit, span, h, mu=0.0)
+        out[str(int(h))] = {"n": round(n, 2), "lo": round(lo, 2), "hi": round(hi, 2)}
+    return out
+
+
+# ETAS parameters held at standard global values; a catalogue window of a
+# few months cannot separate the background rate from long-memory
+# triggering, so the fit resolves only mu and K.
+ETAS_FIXED = {"alpha": 1.0, "c": 0.01, "p": 1.1}
+
+
+def _catalog_etas(times: list[float], mags: list[float], span: float) -> tuple[dict | None, dict | None]:
+    """ETAS MLE on the M >= M0 catalogue plus the 1/7/30-day forecast.
+
+    Returns the JSON-ready payload and the raw fit (with the covariance
+    matrix) for the per-sequence forecasts.
+    """
+    fit = etas_fit_model(times, mags, t1=span, m0=M0, fixed=ETAS_FIXED)
+    if fit is None:
+        return None, None
+    sel = [i for i, mg in enumerate(mags) if mg >= M0 - 1e-9 and times[i] < span - 1e-12]
+    forecast = {}
+    for h in HORIZONS:
+        n, lo, hi = forecast_ci([times[i] for i in sel], [mags[i] for i in sel], fit, span, h)
+        forecast[str(int(h))] = {"n": round(n, 2), "lo": round(lo, 2), "hi": round(hi, 2)}
+    return {
+        "m0": M0,
+        "fixed": ETAS_FIXED,
+        "fit_days": round(span - fit["t0"], 1),
+        "n_targets": fit["n_targets"],
+        "n_triggers": fit["n_triggers"],
+        "params": {k: round(v, 4) for k, v in fit["params"].items()},
+        "se": {k: (None if v is None else round(v, 4)) for k, v in fit["se"].items()},
+        "forecast": forecast,
+        "note": (
+            "alpha, c and p are held at standard global values (1.0, 0.01 days, 1.1): "
+            "a window of this length cannot separate the background rate from "
+            "long-memory triggering, so only mu and K are fitted."
+        ),
+    }, fit
 
 
 def report(con, now: datetime) -> dict:
@@ -317,6 +374,15 @@ def report(con, now: datetime) -> dict:
             "Mc sits at the M2.5 collection floor: real-time global catalogues are only "
             "complete above about M4, and the goodness-of-fit Mc needs a longer window to engage."
         )
+    sequences = find_sequences(events)
+    etas_out = None
+    if events:
+        first_utc = events[0]["time_utc"]
+        times = [(e["time_utc"] - first_utc).total_seconds() / 86400.0 for e in events]
+        etas_out, etas_fit = _catalog_etas(times, [e["mag"] for e in events], span)
+        if etas_fit is not None:
+            for s in sequences:
+                s["etas"] = _sequence_etas(s, span, first_utc, etas_fit)
     return {
         "n": len(events),
         "window_days": round(span, 1),
@@ -326,5 +392,6 @@ def report(con, now: datetime) -> dict:
             "gr": world_gr,
             "collection_floor": WORLD_FLOOR,
         },
-        "sequences": find_sequences(events),
+        "etas": etas_out,
+        "sequences": sequences,
     }

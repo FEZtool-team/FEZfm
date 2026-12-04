@@ -1,7 +1,7 @@
 {
  "type": "FeatureCollection",
  "name": "fezfm_fault_zones",
- "description": "The 21 FEZfm core zones (approximate=true until replaced from the FEZfm KML with `fezfm import-kml`) plus regional zones from GEM Global Active Faults and EDSF13. width_km is the half-width of the monitoring buffer; region groups the zone index.",
+ "description": "The 21 FEZfm core zones (approximate=true until replaced from the FEZfm KML with `fezfm import-kml`) plus regional zones from GEM Global Active Faults, EDSF13, the Bird (2003) PB2002 plate boundaries and the HKGS 1:100,000 geological map. width_km is the half-width of the monitoring buffer; region groups the zone index.",
  "features": [
   {
    "type": "Feature",
@@ -1712,6 +1712,227 @@
      [
       -122.474,
       38.1963
+     ]
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "name": "JAPAN-TRENCH",
+    "width_km": 60,
+    "approximate": false,
+    "source": "Bird (2003) PB2002 plate boundaries, Pacific-Okhotsk segment (G-cubed 4, 1027)",
+    "region": "East Asia"
+   },
+   "geometry": {
+    "type": "LineString",
+    "coordinates": [
+     [
+      147.345,
+      42.6851
+     ],
+     [
+      146.69,
+      42.3623
+     ],
+     [
+      145.71,
+      41.788
+     ],
+     [
+      144.454,
+      40.847
+     ],
+     [
+      144.479,
+      40.5494
+     ],
+     [
+      144.283,
+      40.0672
+     ],
+     [
+      144.225,
+      39.7667
+     ],
+     [
+      144.236,
+      39.5572
+     ],
+     [
+      144.203,
+      39.3737
+     ],
+     [
+      144.189,
+      39.1233
+     ],
+     [
+      144.061,
+      38.7095
+     ],
+     [
+      143.973,
+      38.3585
+     ],
+     [
+      143.843,
+      37.7097
+     ],
+     [
+      143.743,
+      37.4792
+     ],
+     [
+      143.408,
+      36.8604
+     ],
+     [
+      143.275,
+      36.6488
+     ],
+     [
+      143.151,
+      36.5195
+     ],
+     [
+      143.02,
+      36.3393
+     ],
+     [
+      142.761,
+      36.1878
+     ],
+     [
+      142.681,
+      36.0642
+     ],
+     [
+      142.555,
+      35.9438
+     ],
+     [
+      142.46,
+      35.673
+     ],
+     [
+      142.325,
+      35.5027
+     ],
+     [
+      142.221,
+      35.3333
+     ],
+     [
+      142.17,
+      35.2168
+     ],
+     [
+      142.067,
+      35.1636
+     ],
+     [
+      141.992,
+      34.6663
+     ],
+     [
+      141.883,
+      34.2127
+     ]
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "name": "NANKAI",
+    "width_km": 45,
+    "approximate": false,
+    "source": "Bird (2003) PB2002 plate boundaries, Amurian-Philippine Sea segment (G-cubed 4, 1027)",
+    "region": "East Asia"
+   },
+   "geometry": {
+    "type": "LineString",
+    "coordinates": [
+     [
+      132.824,
+      30.7544
+     ],
+     [
+      132.965,
+      30.9698
+     ],
+     [
+      133.5,
+      31.5152
+     ],
+     [
+      134.042,
+      31.8821
+     ],
+     [
+      134.691,
+      32.1997
+     ],
+     [
+      135.356,
+      32.46
+     ],
+     [
+      135.612,
+      32.5372
+     ],
+     [
+      137.03,
+      33.0526
+     ],
+     [
+      138.066,
+      33.7495
+     ],
+     [
+      138.383,
+      34.059
+     ],
+     [
+      138.508,
+      34.5822
+     ],
+     [
+      138.674,
+      35.0337
+     ]
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "name": "SHENZHEN",
+    "width_km": 15,
+    "approximate": true,
+    "source": "HKGS 1:100,000 geological map (CEDD): corridor centreline through the mapped NE-trending segments of the Wuhua-Shenzhen fault zone along the Shenzhen border (GEERRI 2010, CEDD GEO Report ER311); latest activity Middle Pleistocene (Q2), no known active faults in Hong Kong",
+    "region": "East Asia"
+   },
+   "geometry": {
+    "type": "LineString",
+    "coordinates": [
+     [
+      114.058,
+      22.51
+     ],
+     [
+      114.1327,
+      22.5372
+     ],
+     [
+      114.1644,
+      22.5024
+     ],
+     [
+      114.2284,
+      22.5437
      ]
     ]
    }

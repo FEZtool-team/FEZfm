@@ -63,17 +63,18 @@ jobs:
             uv run fezfm backfill --days 30
           fi
 
-      - name: Upload the database
-        run: gh release upload "$RELEASE_TAG" collector/fezfm.duckdb --clobber
-
       # USGS moment tensors for the whole stored history, so old M4.5+ events
-      # get a mechanism as well as new ones. It is cheap (one query per month)
-      # and idempotent; a failure leaves the beach balls of earlier runs intact.
+      # get a mechanism as well as new ones. The sources skip solutions they
+      # already have, so this is cheap after the first few runs. The database
+      # is uploaded afterwards, which persists them for the next run.
       - name: Mechanisms for stored events
         working-directory: collector
         continue-on-error: true
-        timeout-minutes: 4
+        timeout-minutes: 8
         run: uv run fezfm mechanisms --days 90
+
+      - name: Upload the database
+        run: gh release upload "$RELEASE_TAG" collector/fezfm.duckdb --clobber
 
       # Trace plots for significant events (EarthScope station plots), cached by
       # event id in the exported data dir. A failure here must not cost the run.

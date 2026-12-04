@@ -91,13 +91,17 @@ def test_fault_tagging():
     # Middle of the Lut desert, far from every monitored trace.
     assert faults.tag(30.5, 59.0)[0] is None
     zones = faults.load_zones()
-    assert len(zones) == 37
+    assert len(zones) == 40
     by_name = {z.name: z for z in zones}
     assert by_name["AVAJ"].region == "Middle East" and by_name["AVAJ"].approximate
     assert by_name["NORTH-ANATOLIAN"].region == "Middle East"
     assert by_name["SAN-ANDREAS"].region == "America"
     assert by_name["HAIYUAN"].region == "East Asia"
     assert by_name["RHINE-GRABEN"].region == "Europe"
+    assert by_name["JAPAN-TRENCH"].region == "East Asia" and not by_name["JAPAN-TRENCH"].approximate
+    assert by_name["NANKAI"].region == "East Asia" and not by_name["NANKAI"].approximate
+    assert by_name["SHENZHEN"].region == "East Asia" and by_name["SHENZHEN"].approximate
+    assert "Wuhua-Shenzhen" in by_name["SHENZHEN"].source
     # A point on a regional zone trace tags that zone (tagging is no longer
     # limited to the Iran region).
     gj = json.loads(Path("fezfm/data/fault_zones.geojson").read_text())
@@ -187,9 +191,9 @@ def test_rebuild_and_export(con, reports, tmp_path, monkeypatch):
     assert stats["zones"]["n"] == 4
     assert stats["world"]["n"] == 21
     assert stats["sequences"] == []  # fixture maximum is below the M4.5 mainshock threshold
-    assert res["zones"] == 37
+    assert res["zones"] == 40
     zjson = json.loads((out / "zones.json").read_text())
-    assert len(zjson["zones"]) == 37
+    assert len(zjson["zones"]) == 40
     assert zjson["zones"][0]["name"] == "AVAJ"
     assert zjson["zones"][0]["region"] == "Middle East"
     assert zjson["zones"][0]["approximate"] is True
@@ -197,6 +201,9 @@ def test_rebuild_and_export(con, reports, tmp_path, monkeypatch):
     assert by_name["DENALI"]["region"] == "America"
     assert by_name["HAIYUAN"]["region"] == "East Asia"
     assert by_name["RHINE-GRABEN"]["region"] == "Europe"
+    assert by_name["JAPAN-TRENCH"]["region"] == "East Asia" and not by_name["JAPAN-TRENCH"]["approximate"]
+    assert by_name["NANKAI"]["region"] == "East Asia" and not by_name["NANKAI"]["approximate"]
+    assert by_name["SHENZHEN"]["region"] == "East Asia" and by_name["SHENZHEN"]["approximate"]
     assert (out / "zones" / "AVAJ.csv").read_text().splitlines()[0] == "time_utc,lat,lon,depth_km,mag,along_km"
 
 
@@ -227,7 +234,7 @@ def test_backfill_skips_a_source_after_it_fails(con, monkeypatch):
         NAME = "none"
 
         @staticmethod
-        def fetch(client, start, end):
+        def fetch(client, start, end, known=None):
             return []
 
     monkeypatch.setattr(pipeline, "gcmt", NoSolutions)
@@ -274,7 +281,7 @@ def test_fresh_snapshot_replaces_fetching_that_source(con, reports, tmp_path, mo
         NAME = "none"
 
         @staticmethod
-        def fetch(client, start, end):
+        def fetch(client, start, end, known=None):
             return []
 
     # `run` also fetches moment tensors from the network; stub both mechanism sources.

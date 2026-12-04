@@ -221,6 +221,11 @@ def cmts_since(con: duckdb.DuckDBPyConnection, since: datetime | None) -> list[C
     return [replace(c, source=c.source or "gcmt") for c in rows]
 
 
+def cmt_names(con: duckdb.DuckDBPyConnection, source: str) -> list[str]:
+    """Solution names already stored from one mechanism source."""
+    return [r[0] for r in con.execute("SELECT name FROM cmt_solutions WHERE source = ?", [source]).fetchall()]
+
+
 def update_event_cmts(con: duckdb.DuckDBPyConnection, matches: list[tuple[str, Cmt]]) -> int:
     """Set the matched mechanism columns on events. Returns how many rows changed."""
     if not matches:
