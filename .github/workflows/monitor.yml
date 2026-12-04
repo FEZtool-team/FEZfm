@@ -84,12 +84,15 @@ jobs:
         timeout-minutes: 6
         run: uv run --with pillow fezfm waveforms --out ../web/public/data --days 7 --limit 20
 
+      # A step killed at its timeout can leave its python alive and holding an
+      # exclusive DuckDB lock on fezfm.duckdb. Reap any such leftover so the
+      # export below can open the database.
+      - name: Release the database lock
+        run: pkill -f "bin/fezfm" || true
+
       - name: Export site data
         working-directory: collector
         run: |
-          # The waveform step before this one can be killed at its timeout while
-          # its python still holds the DuckDB lock for a moment; retry until the
-          # lock is released instead of failing the whole run.
           for attempt in 1 2 3 4 5; do
             uv run fezfm export --out ../web/public/data \
               --site-url "https://fezfm.feztool.com/" \

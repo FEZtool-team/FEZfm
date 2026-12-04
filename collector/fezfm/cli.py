@@ -76,7 +76,10 @@ def main(argv: list[str] | None = None) -> None:
         print("replaced:", ", ".join(faults.import_kml(args.kml_dir.expanduser())) or "none")
         return
 
-    con = db.connect(getattr(args, "db", DEFAULT_DB))
+    # export, waveform and waveforms only read the database, so they open it
+    # read-only: a shared lock cannot be blocked by another reader lingering
+    # after its workflow step was killed.
+    con = db.connect(getattr(args, "db", DEFAULT_DB), read_only=args.cmd in ("export", "waveform", "waveforms"))
     try:
         if args.cmd == "collect":
             result = pipeline.run(con, args.source, args.snapshot)

@@ -28,6 +28,30 @@ def con(tmp_path):
     c.close()
 
 
+def test_connect_read_only(tmp_path):
+    # Export and the waveform commands read-only: two readers share the lock,
+    # which is what keeps the site export working when a killed workflow step
+    # leaves its python alive on the same database.
+    path = tmp_path / "r.duckdb"
+    ins = "INSERT INTO raw_events (source, source_id, time_utc, lat, lon, mag, mag_type, place, fetched_at) VALUES ('usgs', ?, '2026-01-01', 1, 2, 3, 'mb', 'x', '2026-01-01')"
+    w = db.connect(path)
+    w.execute(ins, ["a"])
+    w.close()
+    r1 = db.connect(path, read_only=True)
+    r2 = db.connect(path, read_only=True)  # second reader coexists
+    assert r2.execute("SELECT count(*) FROM raw_events").fetchone()[0] == 1
+    import duckdb
+
+    try:
+        r2.execute(ins, ["b"])
+        raised = False
+    except duckdb.Error:
+        raised = True
+    assert raised
+    r1.close()
+    r2.close()
+
+
 def test_irsc_bulletin_parse():
     rows = irsc.parse_bulletin((FIX / "irsc_bulletin.txt").read_text())
     assert len(rows) == 21

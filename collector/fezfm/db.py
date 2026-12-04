@@ -97,9 +97,12 @@ CMT_COLUMNS = (
 )
 
 
-def connect(path: str | Path) -> duckdb.DuckDBPyConnection:
-    con = duckdb.connect(str(path))
-    con.execute(SCHEMA)
+def connect(path: str | Path, read_only: bool = False) -> duckdb.DuckDBPyConnection:
+    """Open the database. ``read_only`` skips the schema DDL and takes only a
+    shared lock, so an exporter can read while a killed sibling still lingers."""
+    con = duckdb.connect(str(path), read_only=read_only)
+    if not read_only:
+        con.execute(SCHEMA)
     return con
 
 
