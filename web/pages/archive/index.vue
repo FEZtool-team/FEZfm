@@ -4,7 +4,7 @@
       <h1 class="text-3xl font-bold text-fez-50 sm:text-4xl">Archive</h1>
       <p class="paragraph mt-2 max-w-2xl text-sm">
         Every merged event the monitor has stored, one calendar month (UTC) at a time. Each month is also available as
-        CSV.
+        CSV and JSON.
       </p>
     </header>
 
@@ -20,6 +20,12 @@
         download
         class="rounded-full border border-glass-strong px-3 py-1.5 text-xs text-fez-100 transition-colors hover:border-fez-400 hover:text-fez-50"
       >Download CSV</a>
+      <a
+        v-if="month"
+        :href="`${base}data/archive/${month}.json`"
+        download
+        class="rounded-full border border-glass-strong px-3 py-1.5 text-xs text-fez-100 transition-colors hover:border-fez-400 hover:text-fez-50"
+      >Download JSON</a>
     </div>
 
     <p class="mt-3 text-xs text-fez-400">
@@ -86,7 +92,7 @@
 
     <section class="mt-10" aria-labelledby="archive-months">
       <h2 id="archive-months" class="text-lg font-semibold text-fez-100">Monthly summaries</h2>
-      <p class="paragraph mt-1 text-sm">The largest events, significant events and events in Iran and adjacent areas for each month.</p>
+      <p class="paragraph mt-1 text-sm">The largest events, significant events and events in the monitored fault zones for each month.</p>
       <ul class="mt-3 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
         <li v-for="m in months" :key="m.month">
           <NuxtLink
@@ -95,7 +101,7 @@
           >
             <span class="font-medium text-fez-50">Earthquakes in {{ monthLabel(m.month) }}</span>
             <span class="mt-1 block text-xs tabular-nums text-fez-400">
-              {{ m.events.toLocaleString("en-GB") }} events, {{ m.region.toLocaleString("en-GB") }} in the Iran region,
+              {{ m.events.toLocaleString("en-GB") }} events, {{ (m.zone ?? 0).toLocaleString("en-GB") }} in a monitored zone,
               {{ m.significant.toLocaleString("en-GB") }} significant
             </span>
           </NuxtLink>
@@ -171,9 +177,9 @@ const select = (id: string, fromList = false) => {
 const site = useRuntimeConfig().public.siteUrl;
 usePageSeo({
   path: "/archive/",
-  title: "Earthquake archive by month, Iran and worldwide | FEZfm",
+  title: "Earthquake archive by month, worldwide | FEZfm",
   description:
-    "Every earthquake FEZfm has stored, one calendar month (UTC) at a time: a map, filters, monthly summaries and CSV downloads for Iran and worldwide.",
+    "Every earthquake FEZfm has stored, one calendar month (UTC) at a time: a map, filters, monthly summaries and CSV and JSON downloads for the whole world.",
 });
 useJsonLd(() => [
   organization,

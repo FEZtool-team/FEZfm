@@ -3,9 +3,10 @@
     <header>
       <h1 class="text-3xl font-bold text-fez-50 sm:text-4xl">Statistics</h1>
       <p class="paragraph mt-2 max-w-2xl text-sm">
-        Statistical seismology on the stored catalogue: Gutenberg-Richter magnitude-frequency fits for the Iran region
-        and the rest of the world, and modified Omori decay fits for the mainshock-aftershock sequences the Utsu
-        windows found. The methods are described below the figures.
+        Statistical seismology on the stored catalogue: Gutenberg-Richter magnitude-frequency fits for the whole world
+        and for the events inside the monitored fault zones, depth cross-sections along each zone, and modified Omori
+        decay fits for the mainshock-aftershock sequences the Utsu windows found. The methods are described below the
+        figures.
       </p>
     </header>
 
@@ -46,11 +47,45 @@
         </div>
       </section>
 
+      <section class="mt-8" aria-labelledby="sections-title">
+        <h2 id="sections-title" class="text-lg font-semibold text-fez-100">Fault-zone depth sections</h2>
+        <p class="paragraph mt-1 text-sm">
+          Every stored event in a zone, projected onto the zone trace: depth against distance along the trace. Circle
+          area follows magnitude and colour follows depth; the dashed lines are trace segment boundaries. This is the
+          same section each zone page draws, with every zone in one place.
+        </p>
+        <div class="mt-3 rounded-lg border border-glass p-4">
+          <div class="flex flex-wrap items-center gap-3">
+            <label for="section-zone" class="text-xs text-fez-400">Fault zone</label>
+            <select id="section-zone" v-model="sectionZone" class="field w-auto rounded-full py-1.5 pr-8" :disabled="!zoneOptions.length">
+              <option v-for="z in zoneOptions" :key="z.name" :value="z.name">{{ zoneLabel(z.name) }} ({{ z.n }} events)</option>
+            </select>
+            <span v-if="currentZone" class="text-xs tabular-nums text-fez-400">
+              {{ currentZone.length_km.toLocaleString("en-GB", { maximumFractionDigits: 0 }) }} km trace ·
+              largest M{{ currentZone.largest?.toFixed(1) ?? "–" }} · deepest {{ currentZone.d_max.toFixed(0) }} km
+            </span>
+          </div>
+          <ZonesSectionChart
+            v-if="currentZone && currentZone.events.length"
+            class="mt-3"
+            mode="depth"
+            :events="currentZone.events"
+            :length-km="currentZone.length_km"
+            :seg-km="currentZone.seg_km"
+            :zone-name="currentZone.name"
+            :d-max="currentZone.d_max"
+          />
+          <p v-else class="mt-3 text-sm text-fez-400">
+            {{ zoneOptions.length ? "No stored events in this zone yet." : "No zone profiles have been exported yet." }}
+          </p>
+        </div>
+      </section>
+
       <section class="mt-8" aria-labelledby="seq-title">
         <h2 id="seq-title" class="text-lg font-semibold text-fez-100">Mainshock-aftershock sequences</h2>
         <p class="paragraph mt-1 text-sm">
           Mainshocks of M {{ MAIN_MIN_MAG }} and above with at least {{ MIN_AFTERSHOCKS }} aftershocks inside the Utsu
-          windows R = 10^(0.5M − 1.8) km and T = 10^(0.17 + 0.32M) days, fit with the modified Omori law.
+          windows <BaseMath :tex="UTSU_TEX" />, fit with the modified Omori law.
         </p>
         <div v-if="stats.sequences.length" class="mt-3 grid gap-3">
           <div v-for="s in stats.sequences" :key="s.id" class="rounded-lg border border-glass p-4">
@@ -81,41 +116,43 @@
           <div class="rounded-lg border border-glass p-4">
             <h3 class="text-sm text-fez-400">Gutenberg-Richter</h3>
             <p class="mt-2 text-sm text-fez-100">
-              log10 N = a − bM above Mc, with magnitudes in bins of width Δm = 0.1. b is the Aki (1965)
-              maximum-likelihood estimate with the Utsu binning correction,
+              The number of events above magnitude <BaseMath tex="M" /> follows
+              <BaseMath tex="\log_{10} N = a - bM" /> above <BaseMath tex="M_c" />, with magnitudes binned in
+              steps of <BaseMath tex="\Delta m = 0.1" />. The b-value is the Aki (1965) maximum-likelihood
+              estimate with the Utsu binning correction,
             </p>
-            <p class="mt-2 text-center text-sm text-fez-50">b = log10(e) ⁄ (m̄ − (Mc − Δm⁄2))</p>
+            <BaseMath display tex="b = \frac{\log_{10} e}{\bar{m} - \left(M_c - \Delta m/2\right)}" />
             <p class="mt-2 text-sm text-fez-100">
-              and sigma_b follows Shi &amp; Bolt (1982),
+              with its standard error after Shi &amp; Bolt (1982),
             </p>
-            <p class="mt-2 text-center text-sm text-fez-50">
-              sigma_b = 2.30 b² √( Σ (mᵢ − m̄)² ⁄ (n (n − 1)) )
-            </p>
+            <BaseMath display tex="\sigma_b = 2.30\, b^2 \sqrt{\frac{1}{n(n-1)} \sum_{i=1}^{n} \left(m_i - \bar{m}\right)^2}" />
             <p class="mt-2 text-sm text-fez-100">
-              a = log10 n + b (Mc − Δm⁄2) counts the events above Mc; a_annual normalises it to one year. Mc is the
-              lowest magnitude whose predicted distribution reproduces at least 90% of the observed counts (goodness
-              of fit, Wiemer &amp; Wyss 2000), falling back to maximum curvature.
+              and the a-value <BaseMath tex="a = \log_{10} n + b\left(M_c - \Delta m/2\right)" /> counts the
+              events above <BaseMath tex="M_c" />; its annual rate is
+              <BaseMath tex="a_{\mathrm{annual}} = a - \log_{10}(\text{window in years})" />.
+              <BaseMath tex="M_c" /> is the lowest magnitude whose predicted distribution reproduces at least 90% of
+              the observed counts (goodness of fit, Wiemer &amp; Wyss 2000), falling back to maximum curvature.
             </p>
           </div>
           <div class="rounded-lg border border-glass p-4">
             <h3 class="text-sm text-fez-400">Modified Omori law</h3>
             <p class="mt-2 text-sm text-fez-100">
-              Aftershocks are selected inside the Utsu (1961) windows
+              Aftershocks are selected inside the Utsu (1961) windows around each mainshock of magnitude
+              <BaseMath tex="M" />,
             </p>
-            <p class="mt-2 text-center text-sm text-fez-50">
-              R = 10^(0.5M − 1.8) km, &nbsp; T = 10^(0.17 + 0.32M) days
-            </p>
+            <BaseMath display :tex="UTSU_TEX" />
             <p class="mt-2 text-sm text-fez-100">
-              and the rate n(t) = K ⁄ (t + c)^p is fit by the Ogata (1983) profile log-likelihood, with K profiled
-              out. The cumulative count is
+              and the aftershock rate <BaseMath tex="n(t)" /> is fit by the modified Omori law with the Ogata
+              (1983) profile log-likelihood, with <BaseMath tex="K" /> profiled out:
             </p>
-            <p class="mt-2 text-center text-sm text-fez-50">
-              Λ(T) = K [ (T + c)^(1 − p) − c^(1 − p) ] ⁄ (1 − p)
-            </p>
+            <BaseMath display tex="n(t) = \frac{K}{\left(t + c\right)^{p}}" />
             <p class="mt-2 text-sm text-fez-100">
-              The standard error of p is closed form from the observed Fisher information,
-              sigma_p = 1 ⁄ √( n Var[ln(t + c)] ), and the fit needs at least 10 aftershocks.
+              Integrating gives the cumulative count
+              <BaseMath tex="\Lambda(T) = \dfrac{K}{1-p}\left[\left(T + c\right)^{1-p} - c^{1-p}\right]" />.
+              The standard error of <BaseMath tex="p" /> is closed form from the observed Fisher information,
             </p>
+            <BaseMath display tex="\sigma_p = \left[\, n \cdot \mathrm{Var}_p\!\left(\ln(t + c)\right) \right]^{-1/2}" />
+            <p class="mt-2 text-sm text-fez-100">A fit needs at least 10 aftershocks.</p>
           </div>
         </div>
         <p class="paragraph mt-4 max-w-3xl text-xs">
@@ -133,6 +170,7 @@
 
 <script setup lang="ts">
 import { mcMethodLabel } from "~/composables/useStats";
+import { zoneLabel } from "~/composables/useQuakes";
 import { organization, ORGANIZATION_ID } from "~/data/schema";
 
 const MAIN_MIN_MAG = 4.5;
@@ -140,6 +178,21 @@ const MIN_AFTERSHOCKS = 5;
 
 const route = useRoute();
 const { data: stats, error } = await useStats();
+const { data: zones } = await useZones();
+
+// Utsu (1961) search windows: distance R km and duration T days around a mainshock of magnitude M.
+const UTSU_TEX = String.raw`R = 10^{0.5M - 1.8}\ \mathrm{km}, \qquad T = 10^{0.17 + 0.32M}\ \mathrm{days}`;
+
+// Zones with events first (most events), then the quiet ones alphabetically.
+const zoneOptions = computed(() =>
+  [...(zones.value?.zones ?? [])].sort((a, b) => b.n - a.n || a.name.localeCompare(b.name))
+);
+const sectionZone = ref("");
+const currentZone = computed(() => zoneOptions.value.find((z) => z.name === sectionZone.value));
+watchEffect(() => {
+  // On first load, and whenever the chosen zone is absent from a new export, start with the busiest zone.
+  if (!currentZone.value && zoneOptions.value.length) sectionZone.value = zoneOptions.value[0].name;
+});
 
 const overview = computed(() => {
   const s = stats.value;
@@ -147,7 +200,7 @@ const overview = computed(() => {
   return [
     { label: "Stored events", value: s.n.toLocaleString("en-GB") },
     { label: "Catalogue window", value: `${s.window_days.toLocaleString("en-GB")} days` },
-    { label: "In the Iran region", value: s.region.n.toLocaleString("en-GB") },
+    { label: "In a monitored zone", value: (s.zones?.n ?? 0).toLocaleString("en-GB") },
     { label: "Worldwide", value: s.world.n.toLocaleString("en-GB") },
   ];
 });
@@ -156,16 +209,16 @@ const fits = computed(() => {
   const s = stats.value;
   if (!s) return [];
   return [
-    { title: "Iran and adjacent areas", fit: s.region.gr },
+    { title: "Monitored fault zones", fit: s.zones?.gr ?? null },
     { title: `Worldwide (collection floor M${s.world.collection_floor})`, fit: s.world.gr },
   ];
 });
 
 usePageSeo({
   path: "/stats/",
-  title: "Earthquake statistics: Gutenberg-Richter and Omori fits | FEZfm",
+  title: "Earthquake statistics: Gutenberg-Richter, Omori and depth sections | FEZfm",
   description:
-    "Statistical seismology on the FEZfm catalogue: b-values above Mc, magnitude-frequency curves for Iran and worldwide, and modified Omori fits for mainshock-aftershock sequences.",
+    "Statistical seismology on the FEZfm catalogue: b-values above Mc, magnitude-frequency curves worldwide and for the monitored fault zones, depth cross-sections along each zone, and modified Omori fits for mainshock-aftershock sequences.",
 });
 const site = useRuntimeConfig().public.siteUrl;
 useJsonLd(() => [
@@ -175,7 +228,7 @@ useJsonLd(() => [
     "@id": `${site}/stats/#dataset`,
     name: "FEZfm earthquake statistics",
     description:
-      "Gutenberg-Richter magnitude-frequency fits and modified Omori decay fits computed from the FEZfm earthquake catalogue.",
+      "Gutenberg-Richter magnitude-frequency fits, fault-zone depth cross-sections and modified Omori decay fits computed from the FEZfm earthquake catalogue.",
     url: `${site}/stats/`,
     publisher: { "@id": ORGANIZATION_ID },
     isBasedOn: { "@id": `${site}/downloads/#dataset` },

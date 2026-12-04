@@ -41,7 +41,7 @@ const zoneRoutes = () => {
   }
 };
 
-const siteTitle = "FEZfm: earthquake and fault-zone monitor";
+const siteTitle = "FEZfm: Fault Monitoring";
 
 // Tailwind color scale backed by the RGB-channel CSS variables in main.css.
 const scale = (name: string, steps: number[]) =>
@@ -93,7 +93,7 @@ export default defineNuxtConfig({
     defaults: { nuxtLink: { trailingSlash: "append" } },
   },
 
-  css: ["leaflet/dist/leaflet.css", "~/assets/css/main.css"],
+  css: ["leaflet/dist/leaflet.css", "katex/dist/katex.min.css", "~/assets/css/main.css"],
 
   devServer: {
     port: 3036,

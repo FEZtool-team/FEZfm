@@ -1,5 +1,8 @@
 <template>
   <svg :viewBox="`0 0 ${W} ${H}`" class="h-auto w-full" role="img" :aria-label="ariaLabel">
+    <text :x="pad.l" :y="16" class="fill-fez-100" :style="titleFont">
+      {{ mode === "depth" ? "Depth section" : "Time section" }}, {{ zoneLabel(zoneName) }} · {{ span }}
+    </text>
     <!-- kink lines: trace segment boundaries -->
     <g v-for="(k, i) in kinks" :key="`kink-${i}`">
       <line :x1="pad.l" :y1="y(k)" :x2="W - pad.r" :y2="y(k)" class="stroke-glass-strong" stroke-width="1" stroke-dasharray="5 4" />
@@ -36,7 +39,7 @@
       <circle :cx="W - pad.r - 76 + i * 34" :cy="pad.t + 8" r="5" :class="s.fill" class="stroke-map-ink" stroke-width="0.75" />
       <text :x="W - pad.r - 76 + i * 34" :y="pad.t + 22" text-anchor="middle" class="fill-fez-400" :style="font">{{ s.label }}</text>
     </g>
-    <text :x="W - pad.r - 76 - 22" :y="pad.t + 22" text-anchor="end" class="fill-fez-400" :style="font">depth km</text>
+    <text :x="W - pad.r - 76 - 22" :y="pad.t + 22" text-anchor="end" class="fill-fez-400" :style="font">depth, km</text>
 
     <!-- magnitude legend -->
     <g v-for="(m, i) in magLegend" :key="`ml-${i}`">
@@ -75,18 +78,24 @@ const W = 640;
 const H = 320;
 const pad = { l: 56, r: 16, t: 44, b: 40 };
 const font = { fontSize: "10px" };
+const titleFont = { fontSize: "11px", fontWeight: 500 };
+// Subtitle: the time span (time sections) or the depth range covered (depth sections).
+const span = computed(() =>
+  props.mode === "time"
+    ? `${props.tMin?.slice(0, 10) ?? "–"} to ${props.tMax?.slice(0, 10) ?? "–"}`
+    : `hypocentres to ${props.dMax.toFixed(0)} km deep${props.tMax ? `, last event ${props.tMax.slice(0, 10)}` : ""}`
+);
 
 const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
 const DAY_MS = 86400e3;
 const DAY_STEPS = [1, 2, 7, 14, 30, 60, 90, 180];
 
 // Depth buckets mirror the map's DEPTH_STOPS; the Tailwind classes follow the theme.
+// Same eight-step ramp as the legend, in 10 km bands (70 km and deeper share the last colour).
+const DEPTH_FILLS = ["fill-fm-100", "fill-fm-200", "fill-fm-300", "fill-fm-400", "fill-fm-500", "fill-fm-600", "fill-fm-700", "fill-fm-900"];
 const depthBucket = (d: number | null) => {
   const km = d ?? 0;
-  if (km < 15) return "fill-fm-100";
-  if (km < 35) return "fill-fm-300";
-  if (km < 70) return "fill-fm-500";
-  return "fill-fm-700";
+  return DEPTH_FILLS[Math.min(DEPTH_FILLS.length - 1, Math.max(0, Math.floor(km / 10)))];
 };
 
 const ariaLabel = computed(() =>
@@ -162,12 +171,12 @@ const points = computed(() =>
     })
 );
 
-const depthLegend = computed(() => [
-  { fill: "fill-fm-100", label: "0" },
-  { fill: "fill-fm-300", label: "15" },
-  { fill: "fill-fm-500", label: "35" },
-  { fill: "fill-fm-700", label: "70+" },
-]);
+// Depth ramp in eight steps from the shallow fm-100 to the deep fm-900, labelled every other step.
+const DEPTH_LEGEND = [
+  "fill-fm-100", "fill-fm-200", "fill-fm-300", "fill-fm-400",
+  "fill-fm-500", "fill-fm-600", "fill-fm-700", "fill-fm-900",
+].map((fill, i) => ({ fill, label: i === 7 ? "70+" : String(i * 10) }));
+const depthLegend = computed(() => DEPTH_LEGEND);
 
 const magLegend = computed(() =>
   [3, 5, 7].map((m, i) => ({ m, r: magR(m), x: i * 30 }))

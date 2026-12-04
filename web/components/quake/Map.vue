@@ -1,20 +1,7 @@
 <template>
   <!-- isolate: Leaflet's panes use z-index 200-700; keep them under the fixed navbar. -->
   <div class="relative isolate overflow-hidden rounded-lg border border-glass bg-fez-950">
-    <div ref="el" class="fezfm-map h-full w-full" role="region" aria-label="Earthquake map" />
-
-    <div class="absolute left-3 top-3 z-[1000] flex gap-1 rounded-full border border-glass bg-fez-900/85 p-1 text-xs backdrop-blur">
-      <button
-        v-for="(v, key) in views"
-        :key="key"
-        type="button"
-        class="rounded-full px-3 py-1 transition-colors"
-        :class="view === key ? 'bg-fez-50 text-fez-900' : 'text-fez-300 hover:text-fez-50'"
-        @click="goTo(key)"
-      >
-        {{ v.label }}
-      </button>
-    </div>
+    <div ref="el" class="fezfm-map h-full w-full" role="region" aria-label="Fault map" />
 
     <QuakeLegend v-model:layers="layers" :scale="zoomScale(zoom)" class="absolute bottom-3 left-3 z-[1000]" />
   </div>
@@ -25,19 +12,14 @@ import type * as Leaflet from "leaflet";
 import type { Quake } from "~/composables/useQuakes";
 import type { MapLayers } from "~/composables/useTokens";
 
-const props = withDefaults(defineProps<{ events: Quake[]; selected?: string | null; initialView?: "world" | "iran" }>(), {
+const props = withDefaults(defineProps<{ events: Quake[]; selected?: string | null }>(), {
   selected: null,
-  initialView: "world",
 });
 const emit = defineEmits<{ select: [id: string] }>();
 
-// World view is centred on the Pacific, the usual choice for global seismicity.
-const views = {
-  world: { label: "World", center: [15, 150] as [number, number], zoom: 1.5 },
-  iran: { label: "Iran", center: [32.5, 53.5] as [number, number], zoom: 5 },
-};
-const view = ref<keyof typeof views>(props.initialView);
-const zoom = ref(views[view.value].zoom);
+// One world view, centred on the prime meridian and a little north.
+const VIEW = { center: [20, 10] as [number, number], zoom: 2 };
+const zoom = ref(VIEW.zoom);
 const layers = ref<MapLayers>({ relief: false, plates: true, faults: true, zones: true });
 
 // Vector layers and markers are drawn three times, one world apart, so the
@@ -60,7 +42,9 @@ let gem: Leaflet.FeatureGroup | undefined;
 let plates: Leaflet.FeatureGroup | undefined;
 let zones: Leaflet.FeatureGroup | undefined;
 let quakes: Leaflet.LayerGroup | undefined;
-const markers = new Map<string, { q: Quake; dots: Leaflet.CircleMarker[]; halos: Leaflet.CircleMarker[]; balls: Leaflet.Marker[] }>();
+let poles: Leaflet.LayerGroup | undefined;
+// Every event is a ball marker; ones with a mechanism carry the SVG beach ball.
+const markers = new Map<string, { q: Quake; balls: Leaflet.Marker[]; halos: Leaflet.CircleMarker[] }>();
 // Set when the selection comes from a click on the map, so the map does not fly.
 let clickedId: string | null = null;
 
@@ -69,32 +53,42 @@ const escapeHtml = (s: string) =>
 
 const coord = (v: number, pos: string, neg: string) => `${Math.abs(v).toFixed(2)}° ${v >= 0 ? pos : neg}`;
 
+// A popup row is plain text unless `html` is set; link markup carries only
+// URLs that were escaped when the href was built.
+type PopupRow = { label: string; value?: string; html?: string };
+const link = (href: string, text: string) =>
+  `<a href="${escapeHtml(href)}" target="_blank" rel="noopener">${escapeHtml(text)}</a>`;
+
 const popupHtml = (q: Quake) => {
   const links = q.sources
-    .map((s) =>
-      s.url
-        ? `<a href="${escapeHtml(s.url)}" target="_blank" rel="noopener">${SOURCE_LABELS[s.name] ?? s.name}</a>`
-        : (SOURCE_LABELS[s.name] ?? s.name)
-    )
+    .map((s) => (s.url ? link(s.url, SOURCE_LABELS[s.name] ?? s.name) : (SOURCE_LABELS[s.name] ?? s.name)))
     .join(" · ");
-  const rows: [string, string][] = [
-    ["Time", `${utc(q.t)} · ${ago(q.t, now.value)}`],
-    ["Magnitude", q.mag != null ? `${q.mag.toFixed(1)}${q.magType ? ` ${q.magType}` : ""}` : "Unknown"],
-    ["Depth", q.depth != null ? `${q.depth.toFixed(1)} km` : "Unknown"],
-    ["Location", `${coord(q.lat, "N", "S")}, ${coord(q.lon, "E", "W")}`],
+  const rows: PopupRow[] = [
+    { label: "Time", value: `${utc(q.t)} · ${ago(q.t, now.value)}` },
+    { label: "Magnitude", value: q.mag != null ? `${q.mag.toFixed(1)}${q.magType ? ` ${q.magType}` : ""}` : "Unknown" },
+    { label: "Depth", value: q.depth != null ? `${q.depth.toFixed(1)} km` : "Unknown" },
+    { label: "Location", value: `${coord(q.lat, "N", "S")}, ${coord(q.lon, "E", "W")}` },
   ];
-  if (q.cmt)
-    rows.push([
-      "Focal mechanism",
-      `<a href="${escapeHtml(q.cmt.url)}" target="_blank" rel="noopener">Mw ${q.cmt.mw?.toFixed(1) ?? "?"} GCMT beach ball</a>`,
-    ]);
-  if (q.zone) rows.push(["Fault zone", `${zoneLabel(q.zone)}${q.zoneKm != null ? `, ${q.zoneKm} km from trace` : ""}`]);
-  rows.push(["Waveforms", `<a href="${escapeHtml(waveformUrl(q))}" target="_blank" rel="noopener">Stations with data (IRIS FDSN)</a>`]);
-  rows.push(["Preferred", SOURCE_LABELS[q.src] ?? q.src]);
-  const tags = [q.sig && "Significant", q.sequence && "Active sequence", q.region && "Iran region"].filter(Boolean);
+  if (q.cmt) {
+    const source = q.cmt.source ?? "CMT";
+    rows.push({
+      label: "Focal mechanism",
+      html: link(
+        q.cmt.url,
+        `Mw ${q.cmt.mw?.toFixed(1) ?? "?"} · strike ${q.cmt.strike ?? "?"}°, dip ${q.cmt.dip ?? "?"}°, rake ${q.cmt.rake ?? "?"}°`
+      ),
+    });
+    rows.push({ label: "Solution", value: source });
+  }
+  if (q.zone) rows.push({ label: "Fault zone", value: `${zoneLabel(q.zone)}${q.zoneKm != null ? `, ${q.zoneKm} km from trace` : ""}` });
+  if (q.wf) rows.push({ label: "Waveforms", html: link(`${base}data/${q.wf}`, "Trace plot (3 nearest stations)") });
+  rows.push({ label: "Preferred", value: SOURCE_LABELS[q.src] ?? q.src });
+  const tags = [q.sig && "Significant", q.sequence && "Active sequence", q.zone && zoneLabel(q.zone)].filter(Boolean);
   return `<p class="fezfm-popup-title">${escapeHtml(q.headline)}</p>
-    <dl class="fezfm-popup-grid">${rows.map(([k, v]) => `<dt>${k}</dt><dd>${escapeHtml(v)}</dd>`).join("")}</dl>
-    ${tags.length ? `<p class="fezfm-popup-tags">${tags.map((t) => `<span>${t}</span>`).join("")}</p>` : ""}
+    <dl class="fezfm-popup-grid">${rows
+      .map((r) => `<dt>${escapeHtml(r.label)}</dt><dd>${r.html ?? escapeHtml(r.value ?? "")}</dd>`)
+      .join("")}</dl>
+    ${tags.length ? `<p class="fezfm-popup-tags">${tags.map((t) => `<span>${escapeHtml(String(t))}</span>`).join("")}</p>` : ""}
     <p class="fezfm-popup-links">Reported by ${links}</p>`;
 };
 
@@ -113,14 +107,6 @@ const plateStyle = (f?: GeoJSON.Feature) => ({
 const zoneStyle = () => ({ color: token("fm-400"), weight: 2, opacity: 0.8, dashArray: "6 4" });
 
 const radius = (q: Quake) => magRadius(q.mag) * zoomScale(zoom.value);
-const quakeStyle = (q: Quake, selected: boolean) => ({
-  renderer: quakeRenderer,
-  radius: radius(q),
-  fillColor: depthColor(q.depth),
-  fillOpacity: 0.9,
-  color: selected ? token("fez-50") : token("map-ink", 0.85),
-  weight: selected ? 2.5 : 0.75,
-});
 const haloStyle = (q: Quake) => ({
   renderer: quakeRenderer,
   radius: radius(q) * 1.9,
@@ -131,19 +117,51 @@ const haloStyle = (q: Quake) => ({
   interactive: false,
 });
 
-/** Beach ball diameter (px), scaled like the dot radius with magnitude and zoom. */
-const ballSize = (q: Quake) => Math.max(24, radius(q) * 2.4) * zoomScale(zoom.value);
+/** Ball diameter (px); a beach ball needs a little more room than a plain ball. */
+const ballSize = (q: Quake) => (q.cmt ? Math.max(24, radius(q) * 2.4) : Math.max(14, radius(q) * 2)) * zoomScale(zoom.value);
+/**
+ * The ball marker: the beach ball for events with a mechanism, otherwise a
+ * neutral ball (depth-coloured core, magnitude size) that reads as "no
+ * mechanism known" rather than as a second kind of symbol.
+ */
 const ballIcon = (q: Quake, selected: boolean) => {
-  const d = ballSize(q);
+  const d = Math.round(ballSize(q));
+  const ring = selected ? token("fez-50") : q.sig ? token("fm-300") : token("map-ink", 0.9);
+  const html = q.cmt
+    ? `<img src="${escapeHtml(`${base}data/${q.cmt.beachball}`)}" alt="Beach ball (${escapeHtml(q.cmt.source ?? "CMT")} focal mechanism)" width="${d}" height="${d}">`
+    : `<svg width="${d}" height="${d}" viewBox="0 0 100 100" aria-hidden="true">
+         <circle cx="50" cy="50" r="46" fill="${depthColor(q.depth)}" fill-opacity="0.55" stroke="${ring}" />
+         <circle cx="50" cy="50" r="16" fill="${depthColor(q.depth)}" stroke="${ring}" stroke-width="1.5" />
+       </svg>`;
   return L!.divIcon({
-    className: `fezfm-beachball${selected ? " fezfm-beachball--selected" : ""}`,
-    html: `<img src="${escapeHtml(`${base}data/${q.cmt!.beachball}`)}" alt="Beach ball (GCMT focal mechanism)" width="${d}" height="${d}">`,
+    className: `fezfm-beachball${selected ? " fezfm-beachball--selected" : ""}${q.cmt ? "" : " fezfm-beachball--plain"}`,
+    html,
     iconSize: [d, d],
     iconAnchor: [d / 2, d / 2],
   });
 };
 /** Marker z-index: larger magnitudes above, the selected event on top of all. */
 const ballZ = (q: Quake, selected: boolean) => Math.round((q.mag ?? 0) * 1000) + (selected ? 10000 : 0);
+
+/** "North Pole" and "South Pole" on the self-hosted basemap, which carries no place names. */
+const poleMarker = (lat: number, label: string) =>
+  L!.marker([lat, 0], {
+    interactive: false,
+    keyboard: false,
+    icon: L!.divIcon({ className: "fezfm-pole-label", html: escapeHtml(label), iconSize: [0, 0], iconAnchor: [0, 0] }),
+  });
+
+const drawPoles = () => {
+  if (!L || !map) return;
+  poles?.remove();
+  poles = L.layerGroup(
+    COPIES.flatMap((off) => [
+      poleMarker(84, "North Pole").setLatLng([84, off]),
+      poleMarker(-84, "South Pole").setLatLng([-84, off]),
+    ])
+  );
+  poles.addTo(map);
+};
 
 /** Three copies of a GeoJSON layer, one world apart. */
 const wrapped = (data: GeoJSON.GeoJsonObject, opts: Leaflet.GeoJSONOptions) =>
@@ -157,7 +175,7 @@ const drawQuakes = () => {
   // Small first so large events draw on top.
   const sorted = [...props.events].sort((a, b) => (a.mag ?? 0) - (b.mag ?? 0));
   for (const q of sorted) {
-    const entry = { q, dots: [] as Leaflet.CircleMarker[], halos: [] as Leaflet.CircleMarker[], balls: [] as Leaflet.Marker[] };
+    const entry = { q, balls: [] as Leaflet.Marker[], halos: [] as Leaflet.CircleMarker[] };
     const click = () => {
       clickedId = q.id;
       if (q.id === props.selected) openPopup(q);
@@ -166,21 +184,14 @@ const drawQuakes = () => {
     for (const off of COPIES) {
       const latlng = [q.lat, q.lon + off] as [number, number];
       if (q.sig) entry.halos.push(L.circleMarker(latlng, haloStyle(q)).addTo(quakes));
-      // Events with a CMT solution get their beach ball instead of a dot.
-      if (q.cmt) {
-        const m = L.marker(latlng, {
-          icon: ballIcon(q, q.id === props.selected),
-          zIndexOffset: ballZ(q, q.id === props.selected),
-        });
-        m.bindTooltip(q.headline, { direction: "top", offset: [0, -4], className: "fezfm-quake-tip" });
-        m.on("click", click);
-        entry.balls.push(m.addTo(quakes));
-      } else {
-        const m = L.circleMarker(latlng, quakeStyle(q, q.id === props.selected));
-        m.bindTooltip(q.headline, { direction: "top", offset: [0, -4], className: "fezfm-quake-tip" });
-        m.on("click", click);
-        entry.dots.push(m.addTo(quakes));
-      }
+      // Every event is a ball: its beach ball when a mechanism is known, else a neutral ball.
+      const m = L.marker(latlng, {
+        icon: ballIcon(q, q.id === props.selected),
+        zIndexOffset: ballZ(q, q.id === props.selected),
+      });
+      m.bindTooltip(q.headline, { direction: "top", offset: [0, -4], className: "fezfm-quake-tip" });
+      m.on("click", click);
+      entry.balls.push(m.addTo(quakes));
     }
     markers.set(q.id, entry);
   }
@@ -188,8 +199,7 @@ const drawQuakes = () => {
 };
 
 const resize = () => {
-  for (const { q, dots, halos, balls } of markers.values()) {
-    for (const d of dots) d.setRadius(radius(q));
+  for (const { q, halos, balls } of markers.values()) {
     for (const h of halos) h.setRadius(radius(q) * 1.9);
     for (const b of balls) b.setIcon(ballIcon(q, q.id === props.selected));
   }
@@ -226,11 +236,6 @@ const restyle = () => {
   drawQuakes();
 };
 
-const goTo = (key: keyof typeof views) => {
-  view.value = key;
-  map?.flyTo(views[key].center, views[key].zoom, { duration: 0.8 });
-};
-
 const onZoom = () => {
   zoom.value = map?.getZoom() ?? zoom.value;
   el.value?.classList.toggle("fezfm-zoom-low", zoom.value < 5);
@@ -246,7 +251,7 @@ onMounted(async () => {
     zoomControl: false,
     minZoom: 1,
     maxZoom: 9,
-  }).setView(views[view.value].center, views[view.value].zoom);
+  }).setView(VIEW.center, VIEW.zoom);
   L.control.zoom({ position: "topright" }).addTo(map);
   map.attributionControl.setPrefix(false);
   map.attributionControl.addAttribution(
@@ -264,7 +269,7 @@ onMounted(async () => {
   }
   quakeRenderer = L.canvas({ pane: "quakes", tolerance: 6 });
 
-  // Self-hosted GEBCO relief, so the map needs no tile service (third-party tiles fail from Iran).
+  // Self-hosted GEBCO relief, so the map needs no tile service.
   const tiles = `${base}layers/gebco/{z}/{x}/{y}.webp`;
   relief = L.layerGroup([
     L.tileLayer(tiles, { maxNativeZoom: 5, maxZoom: 9 }),
@@ -274,6 +279,7 @@ onMounted(async () => {
   map.on("zoomend", onZoom);
   onZoom();
   drawQuakes();
+  drawPoles();
 
   const [landData, gemData, plateData, zoneData] = await Promise.all(
     ["layers/countries.geojson", "layers/gem_active_faults.geojson", "layers/plate_boundaries.geojson", "data/fault_zones.geojson"].map((f) =>
@@ -306,14 +312,12 @@ watch(
   (id, prev) => {
     if (!map || !L) return;
     const old = prev ? markers.get(prev) : undefined;
-    old?.dots.forEach((d) => d.setStyle(quakeStyle(old.q, false)));
     old?.balls.forEach((b) => b.setIcon(ballIcon(old.q, false)).setZIndexOffset(ballZ(old.q, false)));
     const entry = id ? markers.get(id) : undefined;
     const fromMap = clickedId === id;
     clickedId = null;
     if (!entry) return;
     const q = entry.q;
-    entry.dots.forEach((d) => d.setStyle(quakeStyle(q, true)).bringToFront());
     entry.balls.forEach((b) => b.setIcon(ballIcon(q, true)).setZIndexOffset(ballZ(q, true)));
     if (!fromMap) map.flyTo([q.lat, nearLon(q.lon)], Math.max(map.getZoom(), q.region ? 6 : 4), { duration: 0.8 });
     openPopup(q);

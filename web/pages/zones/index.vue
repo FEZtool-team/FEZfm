@@ -5,10 +5,10 @@
       <h1 class="text-3xl font-bold text-fez-50 sm:text-4xl">Fault zones</h1>
     </header>
     <p class="paragraph mt-3 max-w-3xl text-sm">
-      The 21 fault zones Faultiuo monitors in Iran and its surroundings, plus published traces of the other regional
-      systems covered by this site, grouped into four regions. Each zone has a profile page with a plan map, a time
-      section and a depth section: the stored events are projected onto the zone's trace, so a point's position along
-      the trace is its distance in km from the start, as in Faultiuo's figures.
+      The 21 core fault zones FEZfm monitors in the Middle East, plus published traces of the other regional systems
+      covered by this site, grouped into four regions. Each zone has a profile page with a plan map, a time section and
+      a depth section: the stored events are projected onto the zone's trace, so a point's position along the trace is
+      its distance in km from the start.
     </p>
 
     <dl v-if="zones" class="mt-6 grid grid-cols-2 gap-3 lg:grid-cols-4">
@@ -65,8 +65,8 @@
     <p v-else class="mt-6 text-sm text-fez-400">No zone profiles yet.</p>
 
     <p class="mt-8 max-w-3xl text-xs text-fez-500">
-      Faultiuo zone traces come from its published fault locations and are marked approximate until the original KML
-      traces are added; buffers are Faultiuo's widths. The regional zones are published traces from the GEM Global
+      Core-zone traces come from published fault locations and are marked approximate until the original KML traces
+      are added; buffers are FEZfm's widths. The regional zones are published traces from the GEM Global
       Active Faults database and EDSF13 (SHARE), buffered for monitoring. Events are the merged USGS, EMSC and ISC
       catalogue (<NuxtLink to="/about" class="underline decoration-fez-600 underline-offset-4 hover:text-fez-50">sources and method</NuxtLink>),
       projected onto the nearest zone trace inside its buffer.
@@ -116,7 +116,7 @@ usePageSeo({
   path: "/zones/",
   title: "Fault-zone seismicity profiles: plan maps, time and depth sections | FEZfm",
   description:
-    "37 monitored fault zones across East Asia, the Middle East, Europe and America, each with a plan map and Faultiuo-style time and depth sections built from the merged USGS, EMSC and ISC earthquake catalogue.",
+    "37 monitored fault zones across East Asia, the Middle East, Europe and America, each with a plan map and time and depth sections built from the merged USGS, EMSC and ISC earthquake catalogue.",
 });
 useJsonLd(() => [
   organization,

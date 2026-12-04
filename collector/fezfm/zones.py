@@ -2,7 +2,7 @@
 
 Each event tagged with a zone (inside that zone's buffer, see faults.tag) is
 projected onto the zone's trace: `x` is the distance from the trace's first
-vertex in km. The web pages draw Faultiuo-style figures from these profiles: a
+vertex in km. The web pages draw the FEZfm section figures from these profiles: a
 plan map, a time section (time against x) and a depth section (depth against x).
 """
 

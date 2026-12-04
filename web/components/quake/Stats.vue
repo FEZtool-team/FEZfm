@@ -16,8 +16,8 @@ const stats = computed(() => {
   const largest = list.reduce<(typeof list)[number] | null>((a, q) => ((q.mag ?? -9) > (a?.mag ?? -9) ? q : a), null);
   return [
     { label: `Events, ${WINDOWS[win.value].label.toLowerCase()}`, value: list.length, note: "" },
-    { label: "Iran and adjacent areas", value: list.filter((q) => q.region).length, note: "" },
-    { label: "Significant", value: list.filter((q) => q.sig).length, note: "M5+ worldwide, M4+ in the Iran region" },
+    { label: "In a monitored zone", value: list.filter((q) => q.zone).length, note: "" },
+    { label: "Significant", value: list.filter((q) => q.sig).length, note: "M5+, or M4+ inside a zone" },
     {
       label: "Largest",
       value: largest?.mag != null ? `M${largest.mag.toFixed(1)}` : "–",

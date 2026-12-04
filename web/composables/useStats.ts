@@ -35,7 +35,7 @@ export interface SequenceStat {
   lon: number;
   mag: number;
   place?: string;
-  region: boolean;
+  region: boolean; // legacy flag from the collector; not shown
   n: number;
   r_km: number;
   t_days: number;
@@ -47,7 +47,8 @@ export interface SequenceStat {
 export interface StatsPayload {
   n: number;
   window_days: number;
-  region: { n: number; gr: GrFit | null };
+  /** Events inside a monitored fault zone, and their GR fit. */
+  zones?: { n: number; gr: GrFit | null };
   world: { n: number; gr: GrFit | null; collection_floor: number };
   sequences: SequenceStat[];
 }

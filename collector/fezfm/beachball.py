@@ -18,6 +18,11 @@ N_SECTORS = 48
 GCMT_URL = "https://www.globalcmt.org/cgi-bin/globalcmt-cgi-bin/CMT5/form?eventname={name}"
 
 
+def file_name(source: str, name: str) -> str:
+    """SVG file name for a solution. GCMT names stay bare; other sources get a prefix."""
+    return f"{name}.svg" if source == "gcmt" else f"{source}-{name}.svg"
+
+
 def _plane_vectors(strike: float, dip: float, rake: float) -> tuple[tuple[float, float, float], tuple[float, float, float]]:
     """Normal and slip vectors of the fault plane (Aki & Richards; z down)."""
     s, d, r = map(math.radians, (strike, dip, rake))

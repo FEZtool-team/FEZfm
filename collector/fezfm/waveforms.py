@@ -1,8 +1,13 @@
-"""Waveform downloader: IRIS station search plus dataselect fetch for one event.
+"""Waveforms: IRIS station search, dataselect downloads, and small trace plots.
 
-One directory per event (``out/<event_id>/``) holding one miniSEED file per
-channel that had data, the raw station text response, and a manifest.json
-recording every requested stream and what happened to it.
+Two products:
+
+* ``download`` fetches the miniSEED for one event into ``out/<event_id>/``
+  (manual ``fezfm waveform`` command), with a manifest of every stream.
+* ``plot_event`` draws one PNG for an event from the nearest broadband stations
+  (EarthScope timeseriesplot) and ``collect_plots`` runs it for the notable
+  events of a window, writing ``<out>/waveforms/<id>.png`` for the site.
+  Nothing stores raw samples in the site build.
 """
 
 from __future__ import annotations
@@ -17,6 +22,7 @@ from urllib.parse import urlencode
 import duckdb
 import httpx
 
+from .geo import haversine_km
 from .model import utcnow
 from .sources import get, iso, make_client
 
@@ -24,6 +30,16 @@ log = logging.getLogger(__name__)
 
 STATION_URL = "https://service.iris.edu/fdsnws/station/1/query"
 DATASELECT_URL = "https://service.iris.edu/fdsnws/dataselect/1/query"
+
+# Trace plots: the nearest broadband stations within PLOT_RADIUS_KM.
+PLOT_STATIONS = 3
+PLOT_RADIUS_KM = 500.0
+# Candidate stations tried when one of the nearest has no restricted-free plot (one per row).
+PLOT_CANDIDATES = 6
+PLOT_BEFORE = 60.0
+PLOT_AFTER = 600.0
+PLOT_MIN_MAG = 4.5
+PLOT_VERTICAL = ("HHZ", "BHZ", "EHZ")
 
 DEFAULT_BEFORE = 60.0
 DEFAULT_AFTER = 600.0
@@ -122,7 +138,8 @@ def _fetch_stream(
         "bytes": 0,
     }
     try:
-        r = get(client, DATASELECT_URL, params)
+        # 404 means "no data for this stream"; retrying it only slows the download.
+        r = get(client, DATASELECT_URL, params, waits=())
         if r.status_code == 200 and r.content:
             rec["bytes"] = len(r.content)
             rec["status"] = "ok"
@@ -194,3 +211,117 @@ def download(
     finally:
         if own:
             client.close()
+
+
+def _nearest(stations: list[dict], lat: float, lon: float, n: int) -> list[dict]:
+    """The n stations closest to the epicentre."""
+    return sorted(stations, key=lambda s: haversine_km(lat, lon, s["lat"], s["lon"]))[:n]
+
+
+# The IRIS timeseries service was retired on 26 Aug 2026; the server-side plotter
+# is the one irisws service still offered (EarthScope Consortium).
+PLOT_URL = "https://service.earthscope.org/irisws/timeseriesplot/1/query"
+PLOT_WIDTH = 900
+PLOT_HEIGHT = 300
+
+
+def plot_event(event: dict, client: httpx.Client | None = None) -> bytes | None:
+    """One PNG plot per station (the nearest PLOT_STATIONS), merged into one image, or None when no data.
+
+    ``event`` needs event_id, time_utc, lat, lon (the rows of ``event_from_db``).
+    Uses the same station search as ``download`` and the EarthScope plotter for
+    each vertical channel; the image is drawn on white so it reads on either theme.
+    """
+    own = client is None
+    if own:
+        client = make_client()
+    try:
+        start = event["time_utc"] - timedelta(seconds=PLOT_BEFORE)
+        end = event["time_utc"] + timedelta(seconds=PLOT_AFTER)
+        stations, streams, _ = fetch_stations(
+            client, event["lat"], event["lon"], PLOT_RADIUS_KM, start, end, tuple(PLOT_VERTICAL)
+        )
+        if not streams:
+            return None
+        # Nearest stations first, one vertical channel each, in distance order.
+        order = [(s["net"], s["sta"]) for s in _nearest(stations, event["lat"], event["lon"], PLOT_CANDIDATES)]
+        by_station: dict[tuple[str, str], list[dict]] = {}
+        for s in streams:
+            by_station.setdefault((s["net"], s["sta"]), []).append(s)
+        chosen = [min(by_station[k], key=lambda s: PLOT_VERTICAL.index(s["cha"])) for k in order if k in by_station]
+        # Plot the candidates in distance order until PLOT_STATIONS have data; stations
+        # without public data (404/403) are skipped without slowing the rest down.
+        with ThreadPoolExecutor(max_workers=PLOT_STATIONS) as pool:
+            results = list(pool.map(lambda s: _plot_stream(client, s, start, end), chosen))
+        images = [img for img in results if img]
+        if not images:
+            return None
+        return _stack_png(images[:PLOT_STATIONS])
+    finally:
+        if own:
+            client.close()
+
+
+def _plot_stream(client: httpx.Client, stream: dict, start: datetime, end: datetime) -> bytes | None:
+    r = get(client, PLOT_URL, {
+        "net": stream["net"], "sta": stream["sta"], "loc": stream["loc"], "cha": stream["cha"],
+        "starttime": iso(start), "endtime": iso(end),
+    }, waits=(5, 20))
+    if r.status_code != 200 or not r.content.startswith(b"\x89PNG"):
+        return None
+    return r.content
+
+
+def _stack_png(images: list[bytes]) -> bytes:
+    """Stack PNG images vertically; needs Pillow, and falls back to the first image without it."""
+    try:
+        import io
+
+        from PIL import Image
+    except ImportError:  # the workflow installs Pillow; a manual run may not have it
+        return images[0]
+    out = Image.new("RGB", (PLOT_WIDTH, PLOT_HEIGHT * len(images)), "white")
+    for i, data in enumerate(images):
+        im = Image.open(io.BytesIO(data)).convert("RGB").resize((PLOT_WIDTH, PLOT_HEIGHT))
+        out.paste(im, (0, i * PLOT_HEIGHT))
+    buf = io.BytesIO()
+    out.save(buf, format="PNG", optimize=True)
+    return buf.getvalue()
+
+
+def collect_plots(
+    con: duckdb.DuckDBPyConnection,
+    out_dir: Path,
+    since: datetime,
+    limit: int = 20,
+    client: httpx.Client | None = None,
+) -> int:
+    """Write data/waveforms/<event_id>.png for notable events with no plot yet, newest first.
+
+    Notable = significant or active sequence, M >= PLOT_MIN_MAG. The limit keeps
+    a run within GitHub Actions' time budget; events skipped today are taken on
+    a later run because the files are kept and re-checked.
+    """
+    rows = con.execute(
+        """
+        SELECT event_id, time_utc, lat, lon, depth_km, mag, place FROM events
+        WHERE time_utc >= ? AND mag >= ? AND (significant OR sequence)
+        ORDER BY time_utc DESC LIMIT ?
+        """,
+        [since, PLOT_MIN_MAG, limit * 5],
+    ).fetchall()
+    wf = out_dir / "waveforms"
+    wf.mkdir(parents=True, exist_ok=True)
+    written = 0
+    for row in rows:
+        if written >= limit:
+            break
+        ev = dict(zip(EVENT_FIELDS, row))
+        target = wf / f"{ev['event_id'].replace(':', '_')}.png"
+        if target.exists():
+            continue
+        png = plot_event(ev, client)
+        if png:
+            target.write_bytes(png)
+            written += 1
+    return written

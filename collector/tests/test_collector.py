@@ -151,6 +151,7 @@ def test_rebuild_and_export(con, reports, tmp_path, monkeypatch):
     assert minab["country"] == "Iran"
     assert minab["cmt"] == {
         "name": "202610160000A",
+        "source": "GCMT",
         "mw": 5.9,
         "strike": 182.8,
         "dip": 18.1,
@@ -175,15 +176,16 @@ def test_rebuild_and_export(con, reports, tmp_path, monkeypatch):
     assert [m["month"] for m in nidx["months"]] == ["2026-10"]
     report = json.loads((out / "news" / "2026-10.json").read_text())
     assert report["overview"]["events"] == 21
-    assert report["overview"]["region"] == 21
+    # 4 of the 21 fixture events fall inside a monitored fault zone.
+    assert report["overview"]["zone"] == 4
     assert sorted(report["overview"]["sources"]) == ["emsc", "irsc", "usgs"]
-    assert report["largest"]["world"] is None
-    assert report["largest"]["region"]["id"] == "irsc:213507"
+    assert report["largest"]["world"]["id"] == "irsc:213507"
+    assert report["largest"]["zone"] is not None
     assert len(report["notable"]) == entries  # same events drive the Atom feed
     stats = json.loads((out / "stats.json").read_text())
     assert stats["n"] == 21
-    assert stats["region"]["n"] == 21
-    assert stats["world"]["n"] == 0
+    assert stats["zones"]["n"] == 4
+    assert stats["world"]["n"] == 21
     assert stats["sequences"] == []  # fixture maximum is below the M4.5 mainshock threshold
     assert res["zones"] == 37
     zjson = json.loads((out / "zones.json").read_text())
@@ -219,6 +221,17 @@ def test_backfill_skips_a_source_after_it_fails(con, monkeypatch):
             return []
 
     monkeypatch.setattr(pipeline, "SOURCE_MODULES", {"down": Down, "up": Up})
+
+    class NoSolutions:
+        # The backfill also fetches moment tensors; this test is about source failures only.
+        NAME = "none"
+
+        @staticmethod
+        def fetch(client, start, end):
+            return []
+
+    monkeypatch.setattr(pipeline, "gcmt", NoSolutions)
+    monkeypatch.setattr(pipeline, "usgs_mt", NoSolutions)
     result = pipeline.backfill(con, days=21, sources=["down", "up"])
     assert calls == {"down": 1, "up": 3}  # three 7-day windows, "down" tried once
     assert result["windows"][0]["down"]["ok"] is False
@@ -256,6 +269,17 @@ def test_fresh_snapshot_replaces_fetching_that_source(con, reports, tmp_path, mo
             return []
 
     monkeypatch.setattr(pipeline, "SOURCE_MODULES", {n: Fake(n) for n in ("irsc", "usgs", "emsc")})
+
+    class NoSolutions:
+        NAME = "none"
+
+        @staticmethod
+        def fetch(client, start, end):
+            return []
+
+    # `run` also fetches moment tensors from the network; stub both mechanism sources.
+    monkeypatch.setattr(pipeline, "gcmt", NoSolutions)
+    monkeypatch.setattr(pipeline, "usgs_mt", NoSolutions)
     now = datetime(2026, 10, 17, 19)
     monkeypatch.setattr(pipeline, "utcnow", lambda: now)
     path = tmp_path / "irsc.duckdb"

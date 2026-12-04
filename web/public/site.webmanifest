@@ -1,14 +1,26 @@
 {
-  "name": "FEZfm earthquake monitor",
+  "name": "FEZfm Fault Monitoring",
   "short_name": "FEZfm",
-  "description": "Earthquakes in Iran and worldwide, from USGS, EMSC and ISC reports merged every 30 minutes.",
+  "description": "Fault monitoring: earthquake reports from USGS, EMSC and ISC merged every 30 minutes.",
   "start_url": ".",
   "display": "standalone",
   "background_color": "#212529",
   "theme_color": "#212529",
   "icons": [
-    { "src": "icon-192.png", "sizes": "192x192", "type": "image/png" },
-    { "src": "icon-512.png", "sizes": "512x512", "type": "image/png" },
-    { "src": "favicon.svg", "sizes": "any", "type": "image/svg+xml" }
+    {
+      "src": "icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png"
+    },
+    {
+      "src": "icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png"
+    },
+    {
+      "src": "favicon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml"
+    }
   ]
 }

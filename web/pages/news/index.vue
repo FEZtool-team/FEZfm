@@ -4,7 +4,7 @@
       <h1 class="text-3xl font-bold text-fez-50 sm:text-4xl">News</h1>
       <p class="paragraph mt-2 max-w-2xl text-sm">
         A monthly report for every month the monitor has collected: the totals, the largest events worldwide and in the
-        Iran region, active sequences and the fault zones that were busy.
+        monitored fault zones, active sequences and the zones that were busy.
       </p>
     </header>
 
@@ -16,7 +16,7 @@
         >
           <span class="font-medium text-fez-50">{{ monthLabel(m.month) }} report</span>
           <span class="mt-1 block text-xs tabular-nums text-fez-400">
-            {{ m.events.toLocaleString("en-GB") }} events, {{ m.region.toLocaleString("en-GB") }} in the Iran region,
+            {{ m.events.toLocaleString("en-GB") }} events, {{ (m.zone ?? 0).toLocaleString("en-GB") }} in a monitored zone,
             {{ m.significant.toLocaleString("en-GB") }} significant
           </span>
           <span v-if="m.sequences" class="mt-0.5 block text-xs text-fm-300">
@@ -45,9 +45,9 @@ const months = computed(() => index.value?.months ?? []);
 const site = useRuntimeConfig().public.siteUrl;
 usePageSeo({
   path: "/news/",
-  title: "Monthly earthquake news, Iran and worldwide | FEZfm",
+  title: "Monthly earthquake news, worldwide | FEZfm",
   description:
-    "Monthly FEZfm earthquake reports: totals, largest events worldwide and in the Iran region, active sequences and busy fault zones for each month.",
+    "Monthly FEZfm earthquake reports: totals, largest events worldwide and in the monitored fault zones, active sequences and busy fault zones for each month.",
 });
 useJsonLd(() => [
   organization,

@@ -20,6 +20,25 @@
         <span class="pb-0.5 text-fez-500">km</span>
       </div>
 
+      <p class="mb-1.5 mt-2.5 text-fez-400">Events: beach ball or plain ball</p>
+      <div class="flex items-center gap-3">
+        <span class="flex items-center gap-1.5">
+          <svg width="16" height="16" viewBox="0 0 100 100" aria-hidden="true" class="ring-1 ring-map-ink/80">
+            <circle cx="50" cy="50" r="48" fill="rgb(var(--fez-100))" />
+            <path d="M50 2 A48 48 0 0 1 50 98 A48 48 0 0 1 50 2" fill="rgb(var(--fez-900))" />
+            <path d="M2 50 A48 48 0 0 1 98 50 A48 48 0 0 1 2 50" fill="rgb(var(--fez-900))" />
+          </svg>
+          mechanism
+        </span>
+        <span class="flex items-center gap-1.5">
+          <svg width="16" height="16" viewBox="0 0 100 100" aria-hidden="true">
+            <circle cx="50" cy="50" r="46" class="fill-fm-300" fill-opacity="0.55" stroke="rgb(var(--map-ink))" />
+            <circle cx="50" cy="50" r="16" class="fill-fm-300" stroke="rgb(var(--map-ink))" stroke-width="2" />
+          </svg>
+          no mechanism
+        </span>
+      </div>
+
       <p class="mb-1.5 mt-2.5 text-fez-400">Magnitude <span class="text-fez-500">at this zoom</span></p>
       <div class="flex items-center gap-2.5">
         <span v-for="m in [3, 5, 7]" :key="m" class="flex items-center gap-1">

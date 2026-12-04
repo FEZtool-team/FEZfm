@@ -1,7 +1,7 @@
 // Fault-zone profiles from data/zones.json, written by `fezfm export`
 // (collector/fezfm/zones.py). Each zone's events are projected onto the
 // zone trace: x is the distance from the trace's first vertex in km, the
-// same measure Faultiuo's time and depth sections use.
+// same measure the time and depth sections use.
 
 export interface ZoneEvent {
   t: string; // ISO UTC

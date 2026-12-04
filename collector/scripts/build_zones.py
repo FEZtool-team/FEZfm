@@ -1,6 +1,6 @@
 """Add regional fault zones from GEM and EDSF13 to fezfm/data/fault_zones.geojson.
 
-The 21 Faultiuo zones only cover Iran and its surroundings. This script adds
+The 21 FEZfm core zones cover the Middle East only. This script adds
 real published traces for the other regional sections of the site:
 
   East Asia:  Haiyuan, Longmen Shan, Xiangshuihe-Xiaojiang, Kunlun, Altyn Tagh
@@ -306,7 +306,7 @@ def main():
 
     existing["features"].extend(new)
     existing["description"] = (
-        "The 21 Faultiuo zones (approximate=true until replaced from Faultiuo's KML with "
+        "The 21 FEZfm core zones (approximate=true until replaced from the FEZfm KML with "
         "`fezfm import-kml`) plus regional zones from GEM Global Active Faults and EDSF13. "
         "width_km is the half-width of the monitoring buffer; region groups the zone index."
     )

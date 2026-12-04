@@ -50,8 +50,9 @@ jobs:
         run: |
           gh release download "$RELEASE_TAG" -p fezfm.duckdb -D collector || echo "No database yet, starting fresh."
 
-      # USGS and EMSC only. IRSC is off because GitHub's runners cannot reach
-      # it; EMSC relays Iranian agencies. IRSC events collected earlier stay.
+      # USGS, EMSC and ISC. IRSC is off because GitHub's runners cannot reach
+      # it; EMSC relays the reports of regional agencies. IRSC events
+      # collected earlier stay.
       - name: Collect
         working-directory: collector
         timeout-minutes: 10
@@ -64,6 +65,23 @@ jobs:
 
       - name: Upload the database
         run: gh release upload "$RELEASE_TAG" collector/fezfm.duckdb --clobber
+
+      # USGS moment tensors for the whole stored history, so old M4.5+ events
+      # get a mechanism as well as new ones. It is cheap (one query per month)
+      # and idempotent; a failure leaves the beach balls of earlier runs intact.
+      - name: Mechanisms for stored events
+        working-directory: collector
+        continue-on-error: true
+        timeout-minutes: 4
+        run: uv run fezfm mechanisms --days 90
+
+      # Trace plots for significant events (EarthScope station plots), cached by
+      # event id in the exported data dir. A failure here must not cost the run.
+      - name: Waveform plots
+        working-directory: collector
+        continue-on-error: true
+        timeout-minutes: 6
+        run: uv run --with pillow fezfm waveforms --out ../web/public/data --days 7 --limit 20
 
       - name: Export site data
         working-directory: collector

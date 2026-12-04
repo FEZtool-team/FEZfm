@@ -1,12 +1,13 @@
 """The monitored fault zones, and event-to-zone tagging.
 
-21 zones come from Faultiuo. Faultiuo reads each zone's trace from
+21 zones make up the FEZfm core set. Each trace is read from a KML file
 ``~/GMTdata/KML/Time_Section/<Name>.kml`` (first <coordinates> block) and
-buffers it by 20, 40 or 50 km. Those KML files are not published, so
-``data/fault_zones.geojson`` ships *approximate* traces drawn from the
-published locations of each fault system, with Faultiuo's buffer widths.
-Every Faultiuo feature carries ``approximate: true`` until it is replaced
-from the original KML with ``fezfm import-kml <dir>``.
+buffered by 20, 40 or 50 km. Those KML files ship with the FEZfm field kit,
+not with this repository, so ``data/fault_zones.geojson`` contains
+*approximate* traces drawn from the published locations of each fault system,
+with the FEZfm buffer widths. Every core-zone feature carries
+``approximate: true`` until it is replaced from the KML with
+``fezfm import-kml <dir>``.
 
 The remaining zones are published regional faults (GEM Global Active Faults,
 EDSF13/SHARE) added by ``scripts/build_zones.py``, grouped by ``region``.
@@ -24,8 +25,8 @@ from .geo import point_to_polyline_km
 
 ZONES_FILE = Path(__file__).parent / "data" / "fault_zones.geojson"
 
-# name -> (KML file name, half-width km), from Faultiuo get_base_faults().
-FAULTIUO_ZONES = {
+# name -> (KML file name, half-width km), the FEZfm core zone set.
+FEZFM_ZONES = {
     "AVAJ": ("Avaj.kml", 20),
     "BAM-RAVAR": ("Bam-Ravar.kml", 20),
     "DAMAVAND": ("Damavand.kml", 20),
@@ -103,7 +104,7 @@ _COORDS = re.compile(r"<coordinates>(.*?)</coordinates>", re.S)
 
 
 def kml_first_trace(text: str) -> list[tuple[float, float]]:
-    """Port of Faultiuo extract_kml_coordinates(): first <coordinates> block only."""
+    """First <coordinates> block of a KML file, as lon/lat pairs."""
     m = _COORDS.search(text)
     if not m:
         raise ValueError("no <coordinates> in KML")
@@ -116,14 +117,14 @@ def kml_first_trace(text: str) -> list[tuple[float, float]]:
 
 
 def import_kml(kml_dir: Path, path: Path = ZONES_FILE) -> list[str]:
-    """Replace approximate traces with Faultiuo's KML traces where files exist.
+    """Replace approximate traces with the FEZfm KML traces where files exist.
 
-    Non-Faultiuo zones (GEM/EDSF13) are left untouched.
+    Zones outside the core set (GEM/EDSF13) are left untouched.
     """
     data = json.loads(path.read_text())
     by_name = {f["properties"]["name"]: f for f in data["features"]}
     replaced = []
-    for name, (fname, width) in FAULTIUO_ZONES.items():
+    for name, (fname, width) in FEZFM_ZONES.items():
         kml = kml_dir / fname
         if not kml.exists():
             continue
@@ -134,7 +135,7 @@ def import_kml(kml_dir: Path, path: Path = ZONES_FILE) -> list[str]:
                 "name": name,
                 "width_km": width,
                 "approximate": False,
-                "source": f"Faultiuo {fname}",
+                "source": f"FEZfm {fname}",
                 "region": "Middle East",
             },
             "geometry": {"type": "LineString", "coordinates": [[round(x, 4), round(y, 4)] for x, y in line]},

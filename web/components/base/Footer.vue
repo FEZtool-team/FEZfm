@@ -8,8 +8,7 @@
       <p class="flex flex-wrap gap-x-4 gap-y-2">
         <a :href="cfg.toolUrl" class="hover:text-fez-50">FEZfm on feztool.com</a>
         <a :href="cfg.docsUrl" class="hover:text-fez-50">FEZtool docs</a>
-        <a :href="cfg.repoUrl" target="_blank" rel="noopener" class="hover:text-fez-50">Source code</a>
-        <NuxtLink to="/about" class="hover:text-fez-50">Sources and method</NuxtLink>
+        <a :href="cfg.repoUrl" target="_blank" rel="noopener" class="hover:text-fez-50">GitHub</a>
         <span>&copy; {{ year }} FEZtool</span>
       </p>
     </div>

@@ -5,12 +5,13 @@ export interface QuakeSource {
 
 export interface QuakeCmt {
   name: string;
+  source: string; // "GCMT" or "USGS"
   mw: number | null;
   strike: number | null;
   dip: number | null;
   rake: number | null;
-  beachball: string; // path under data/, an SVG rendered from the CMT solution
-  url: string; // the Global CMT event page
+  beachball: string; // path under data/, an SVG rendered from the solution
+  url: string; // the solution page at the source
 }
 
 export interface Quake {
@@ -26,12 +27,13 @@ export interface Quake {
   headline: string;
   src: string;
   sources: QuakeSource[];
-  region: boolean; // inside IRSC's "Iran and adjacent areas" box
+  region: boolean; // inside the collector's region box (lat 24-41, lon 42-64)
   zone: string | null;
   zoneKm: number | null;
   sig: boolean;
   sequence: boolean;
   cmt?: QuakeCmt;
+  wf?: string; // trace plot under data/waveforms/, when one was rendered
 }
 
 export interface SourceStatus {
@@ -49,7 +51,7 @@ export interface Latest {
   sources: SourceStatus[];
   zones_approximate: boolean;
   db_url: string | null;
-  daily: { day: string; region: number; world: number; significant: number }[];
+  daily: { day: string; zone: number; world: number; significant: number }[];
   events: Quake[];
 }
 
@@ -90,7 +92,7 @@ export const FLAGS: Record<Flag, string> = {
   zone: "In a monitored zone",
 };
 
-export const SOURCE_LABELS: Record<string, string> = { irsc: "IRSC", usgs: "USGS", emsc: "EMSC" };
+export const SOURCE_LABELS: Record<string, string> = { irsc: "IRSC", usgs: "USGS", emsc: "EMSC", isc: "ISC", gcmt: "GCMT" };
 
 const REFRESH_MS = 5 * 60e3;
 let timer: ReturnType<typeof setInterval> | undefined;
@@ -153,7 +155,29 @@ export const useQuakes = () => {
     );
   };
 
-  return { latest, error, now, win, countries, minMag, depth, flag, source, selected, filtered, matches, load };
+  /** True when any filter differs from its default (the time window counts only where it is shown). */
+  const isFiltered = (includeWindow = true) =>
+    countries.value.length > 0 ||
+    minMag.value !== 0 ||
+    depth.value !== "all" ||
+    flag.value !== "all" ||
+    source.value !== "all" ||
+    (includeWindow && win.value !== "24h");
+
+  /** Back to the defaults: last 24 hours, all countries, any magnitude, depth, type and source. */
+  const reset = () => {
+    win.value = "24h";
+    countries.value = [];
+    minMag.value = 0;
+    depth.value = "all";
+    flag.value = "all";
+    source.value = "all";
+  };
+
+  return {
+    latest, error, now, win, countries, minMag, depth, flag, source, selected,
+    filtered, matches, load, isFiltered, reset,
+  };
 };
 
 /**
@@ -182,21 +206,53 @@ export const ago = (iso: string, now: number) => {
 /** "2026-10-17 14:33 UTC" */
 export const utc = (iso: string) => iso.slice(0, 16).replace("T", " ") + " UTC";
 
-/** IRIS FDSN station query for one event's waveform window (same defaults as `fezfm waveform`). */
-export const waveformUrl = (q: Quake) => {
-  const start = new Date(Date.parse(q.t) - 60e3).toISOString().slice(0, 19);
-  const end = new Date(Date.parse(q.t) + 600e3).toISOString().slice(0, 19);
-  const p = new URLSearchParams({
-    level: "channel",
-    format: "text",
-    latitude: q.lat.toFixed(4),
-    longitude: q.lon.toFixed(4),
-    maxradius: (300 / 111.19).toFixed(3), // FDSN wants degrees, 300 km at the equator
-    starttime: start,
-    endtime: end,
-    channel: "BH?,HH?",
-  });
-  return `https://service.iris.edu/fdsnws/station/1/query?${p}`;
+/** Columns of the current view, in the order of the CSV download files. */
+const EXPORT_COLUMNS = [
+  ["id", (q: Quake) => q.id],
+  ["t", (q: Quake) => q.t],
+  ["lat", (q: Quake) => q.lat],
+  ["lon", (q: Quake) => q.lon],
+  ["depth", (q: Quake) => q.depth],
+  ["mag", (q: Quake) => q.mag],
+  ["magType", (q: Quake) => q.magType],
+  ["place", (q: Quake) => q.place],
+  ["country", (q: Quake) => q.country],
+  ["preferred_source", (q: Quake) => q.src],
+  ["sources", (q: Quake) => q.sources.map((s) => s.name).join(";")],
+  ["fault_zone", (q: Quake) => q.zone],
+  ["zone_km", (q: Quake) => q.zoneKm],
+  ["significant", (q: Quake) => q.sig],
+  ["sequence", (q: Quake) => q.sequence],
+  ["cmt_source", (q: Quake) => q.cmt?.source],
+  ["cmt_mw", (q: Quake) => q.cmt?.mw],
+] as const satisfies readonly [string, (q: Quake) => unknown][];
+
+/** RFC 4180 cell: quoted when it holds a comma, quote or newline. */
+const csvCell = (v: unknown) => {
+  if (v === null || v === undefined) return "";
+  const s = String(v);
+  return /[",\n\r]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
+};
+
+/** The events as CSV text (header row plus one row per event). */
+export const eventsToCsv = (events: Quake[]) =>
+  [
+    EXPORT_COLUMNS.map(([name]) => name).join(","),
+    ...events.map((q) => EXPORT_COLUMNS.map(([, pick]) => csvCell(pick(q))).join(",")),
+  ].join("\n") + "\n";
+
+/** The events as JSON text, in the same event records the site loads. */
+export const eventsToJson = (events: Quake[]) =>
+  JSON.stringify({ exported_at: new Date().toISOString(), count: events.length, events }, null, 1) + "\n";
+
+/** Offer `text` to the browser as a download. */
+export const downloadText = (text: string, filename: string, type: string) => {
+  const url = URL.createObjectURL(new Blob([text], { type }));
+  const a = document.createElement("a");
+  a.href = url;
+  a.download = filename;
+  a.click();
+  URL.revokeObjectURL(url);
 };
 
 export const zoneLabel = (name: string) =>

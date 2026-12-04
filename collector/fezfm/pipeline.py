@@ -11,7 +11,7 @@ import httpx
 
 from . import db, dedupe
 from .model import SOURCES, utcnow
-from .sources import emsc, gcmt, irsc, isc, make_client, usgs
+from .sources import emsc, gcmt, irsc, isc, make_client, usgs, usgs_mt
 
 log = logging.getLogger("fezfm")
 
@@ -67,20 +67,27 @@ def collect_cmts(
     end: datetime,
     client: httpx.Client | None = None,
 ) -> dict:
-    """Fetch GCMT solutions for the window into cmt_solutions."""
+    """Fetch moment-tensor solutions for the window into cmt_solutions.
+
+    GCMT is reviewed but months behind; the USGS moment-tensor products are
+    quick and cover the same M4.5+ range, so the live feed gets beach balls.
+    """
     client = client or make_client()
-    started = utcnow()
-    try:
-        cmts = gcmt.fetch(client, start, end)
-        n_new = db.upsert_cmts(con, cmts, started)
-        db.log_run(con, gcmt.NAME, started, utcnow(), True, len(cmts), n_new, None)
-        log.info("%s: %d solutions, %d new", gcmt.NAME, len(cmts), n_new)
-        return {"ok": True, "fetched": len(cmts), "new": n_new}
-    except Exception as exc:  # noqa: BLE001
-        msg = f"{type(exc).__name__}: {exc}"[:500]
-        db.log_run(con, gcmt.NAME, started, utcnow(), False, 0, 0, msg)
-        log.warning("%s failed: %s", gcmt.NAME, msg)
-        return {"ok": False, "error": msg}
+    out = {}
+    for mod in (gcmt, usgs_mt):
+        started = utcnow()
+        try:
+            cmts = mod.fetch(client, start, end)
+            n_new = db.upsert_cmts(con, cmts, started)
+            db.log_run(con, mod.NAME, started, utcnow(), True, len(cmts), n_new, None)
+            log.info("%s: %d solutions, %d new", mod.NAME, len(cmts), n_new)
+            out[mod.NAME] = {"ok": True, "fetched": len(cmts), "new": n_new}
+        except Exception as exc:  # noqa: BLE001
+            msg = f"{type(exc).__name__}: {exc}"[:500]
+            db.log_run(con, mod.NAME, started, utcnow(), False, 0, 0, msg)
+            log.warning("%s failed: %s", mod.NAME, msg)
+            out[mod.NAME] = {"ok": False, "error": msg}
+    return out
 
 
 def rebuild_events(con: duckdb.DuckDBPyConnection, since: datetime | None) -> int:
@@ -184,6 +191,27 @@ def run(
     result["events_rebuilt"] = rebuild_events(con, rebuild_from)
     result["cmt_attached"] = attach_cmts(con, now - CMT_ATTACH_WINDOW)
     return result
+
+
+def backfill_mechanisms(con: duckdb.DuckDBPyConnection, start: datetime, end: datetime) -> int:
+    """Collect USGS moment tensors over a long window, then attach them to stored events.
+
+    Used when a database already has history (its first backfill ran before
+    the moment-tensor source existed), so old M4.5+ events get a beach ball too.
+    The attach pass is re-run by every later scheduled run.
+    """
+    client = make_client()
+    rows: list = []
+    t = start
+    try:
+        while t < end:
+            t2 = min(t + timedelta(days=30), end)
+            rows.extend(usgs_mt.fetch(client, t, t2))
+            t = t2
+    finally:
+        client.close()
+    db.upsert_cmts(con, rows, utcnow())
+    return attach_cmts(con, start)
 
 
 def backfill(con: duckdb.DuckDBPyConnection, days: int, sources: list[str] | None = None) -> dict:

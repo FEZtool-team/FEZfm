@@ -113,7 +113,7 @@ onMounted(async () => {
   renderer = leaflet.canvas({ pane: "quakes", tolerance: 6 });
 
   const tiles = `${base}layers/gebco/{z}/{x}/{y}.webp`;
-  // Detail tiles (zooms 6-7) exist only for the Iran box (collector/scripts/gebco_tiles.py).
+  // Detail tiles (zooms 6-7) exist only for the Middle East box (collector/scripts/gebco_tiles.py).
   const DETAIL_BOX: [[number, number], [number, number]] = [[20, 38], [44, 68]];
   reliefLayer = leaflet.layerGroup([
     leaflet.tileLayer(tiles, { maxNativeZoom: 5, maxZoom: 9 }),
