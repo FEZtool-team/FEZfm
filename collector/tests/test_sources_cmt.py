@@ -29,6 +29,16 @@ def test_gcmt_psmeca_parse():
     assert _close_plane((first.strike2, first.dip2, first.rake2), official)
 
 
+def test_gcmt_psmeca_parse_old_name():
+    # Before 2005 the catalog named events MMDDYY+letter instead of
+    # YYYYMMDDHHMM+letter; both must parse (the 1990 seed needs the old form).
+    line = "-74.24 -16.41 26 0.44 -0.01 -0.43 0.28 -0.88 0.32 24 X Y 122904A"
+    (cmt,) = gcmt.parse(line)
+    assert cmt.name == "122904A"
+    assert cmt.time_utc == datetime(2004, 12, 29)
+    assert cmt.source == "gcmt"
+
+
 def test_tensor_to_sdr_strike_slip():
     # Left-lateral on a north-striking vertical plane (rake 0) and its
     # conjugate right-lateral east-west plane (rake 180), in either order.
@@ -76,6 +86,34 @@ def test_cmt_matching_rejects_far_solution():
         strike1=125, dip1=86, rake1=-176, strike2=35, dip2=86, rake2=-4,
     )
     rows = dedupe.to_rows(ev, [cmt])
+    assert rows[0]["cmt_name"] is None
+
+
+def _old_cmt(name: str, time_utc: datetime, lat: float, lon: float, mw: float) -> Cmt:
+    return Cmt(
+        name=name, time_utc=time_utc, lat=lat, lon=lon, depth_km=15.0,
+        mrr=2.42, mtt=6.99, mpp=-9.41, mrt=-8.73, mrp=-1.22, mtp=6.4, exp=26, mw=mw,
+        strike1=0, dip1=90, rake1=0, strike2=90, dip2=90, rake2=180,
+    )
+
+
+def test_cmt_matching_day_precision_solution():
+    # Pre-2005 GCMT names date only the day, stored at midnight: the 1990
+    # Manjil mainshock (21:00 UTC) carries the solution name 062090B, and the
+    # day can be the local one (21 June) even for a 20 June UTC origin.
+    ev = [dedupe.Event([Report("usgs", "x", datetime(1990, 6, 20, 21, 0, 9), 36.96, 49.41, 18.5, 7.4, "mw", None, None)])]
+    cmts = [
+        _old_cmt("062090B", datetime(1990, 6, 20), 36.95, 49.52, 7.36),
+        _old_cmt("062190A", datetime(1990, 6, 21), 36.51, 49.77, 5.74),
+    ]
+    rows = dedupe.to_rows(ev, cmts)
+    assert rows[0]["cmt_name"] == "062090B"
+    assert rows[0]["cmt_mw"] == pytest.approx(7.36)
+
+
+def test_cmt_matching_day_precision_too_far():
+    ev = [dedupe.Event([Report("usgs", "x", datetime(1990, 6, 20, 21, 0, 9), 36.96, 49.41, 18.5, 7.4, "mw", None, None)])]
+    rows = dedupe.to_rows(ev, [_old_cmt("062590B", datetime(1990, 6, 25), 36.95, 49.52, 7.36)])
     assert rows[0]["cmt_name"] is None
 
 

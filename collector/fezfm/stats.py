@@ -22,7 +22,7 @@ import math
 from datetime import datetime, timedelta
 
 from .etas import HORIZONS, M0, fit as etas_fit_model, forecast_ci
-from .geo import haversine_km
+from .geo import EARTH_RADIUS_KM, haversine_km
 
 DM = 0.1  # magnitude bin width; magnitudes are reported to 0.1
 LOG10E = math.log10(math.e)
@@ -32,6 +32,14 @@ MIN_AFTERSHOCKS = 5  # events needed to list a sequence
 OMORI_FIT_MIN = 10  # aftershocks needed for a stable Omori fit
 AFTER_FLOOR = 2.5  # aftershock magnitude floor, also mainshock mag - 3.0
 WORLD_FLOOR = 2.5  # collection floor outside the Iran region
+
+# The extended catalogue (seeded back to 1990) is complete worldwide only
+# above this magnitude, so the GR fits use the uniform subset instead of a
+# catalogue that mixes completeness regimes over the decades.
+UNIFORM_MC = 4.5
+# The sequences section covers current activity only: the per-sequence ETAS
+# forecasts start from now, so an old sequence would be meaningless there.
+SEQUENCE_DAYS = 90
 
 
 def fmd(mags: list[float]) -> list[dict]:
@@ -238,6 +246,27 @@ def omori_fit(times: list[float], T: float) -> dict | None:
     return out
 
 
+def _outside_utsu_box(
+    lat1: float, lon1: float, clat1: float, lat2: float, lon2: float, clat2: float, r_km: float
+) -> bool:
+    """True when two points are certainly farther than r_km apart.
+
+    ``lat`` and ``lon`` are in radians, ``clat`` is cos(|lat|). The chord
+    distance is a lower bound on the great-circle distance, and with
+    sin x >= 2x/pi on [0, pi/2] the chord is at least 2/pi times the
+    equirectangular bound sqrt((R dphi)^2 + (R cos(phi*) dlam)^2) with
+    phi* = max(|lat1|, |lat2|) and dlam wrapped into [-pi, pi]. Rejecting
+    on that bound inflated by pi/2 is therefore safe; the meridian part
+    R|dphi| is exact on the sphere.
+    """
+    dy = (lat2 - lat1) * EARTH_RADIUS_KM
+    if abs(dy) > r_km:
+        return True
+    dl = (lon2 - lon1 + math.pi) % (2.0 * math.pi) - math.pi
+    dx = dl * EARTH_RADIUS_KM * min(clat1, clat2)
+    return math.hypot(dy, dx) > (math.pi / 2.0) * r_km
+
+
 def find_sequences(events: list[dict], main_min_mag: float = MAIN_MIN_MAG, min_n: int = MIN_AFTERSHOCKS) -> list[dict]:
     """Greedy mainshock-aftershock declustering with the Utsu windows.
 
@@ -246,6 +275,9 @@ def find_sequences(events: list[dict], main_min_mag: float = MAIN_MIN_MAG, min_n
     """
     rows = [e for e in events if e.get("mag") is not None]
     rows.sort(key=lambda e: e["time_utc"])
+    latr = [math.radians(e["lat"]) for e in rows]
+    lonr = [math.radians(e["lon"]) for e in rows]
+    clat = [math.cos(abs(x)) for x in latr]
     assigned: set[int] = set()
     seqs = []
     for i, main in enumerate(rows):
@@ -263,6 +295,8 @@ def find_sequences(events: list[dict], main_min_mag: float = MAIN_MIN_MAG, min_n
             if dt > timedelta(days=t_days):
                 break
             if dt.total_seconds() <= 0 or e["mag"] >= main["mag"] or e["mag"] < floor:
+                continue
+            if _outside_utsu_box(latr[i], lonr[i], clat[i], latr[j], lonr[j], clat[j], r_km):
                 continue
             if haversine_km(main["lat"], main["lon"], e["lat"], e["lon"]) > r_km:
                 continue
@@ -353,42 +387,54 @@ def _catalog_etas(times: list[float], mags: list[float], span: float) -> tuple[d
 def report(con, now: datetime) -> dict:
     """The whole stats payload (data/stats.json): GR fits worldwide and in the monitored zones, plus sequences.
 
-    The two fits compare the whole catalogue with the events that fall inside a
-    monitored fault zone. The zone subset is small, so its Mc usually sits at a
-    higher magnitude; the page shows each fit's own Mc.
+    The two fits compare the world catalogue with the events that fall inside a
+    monitored fault zone. Both fit the M >= UNIFORM_MC subset: the extended
+    catalogue is uniformly complete worldwide only above that magnitude, while
+    smaller events exist just for recent months and the Iran region.
     """
-    cols = (
+    total, first, _ = con.execute("SELECT count(*), min(time_utc), max(time_utc) FROM events").fetchone()
+    span = (now - first).total_seconds() / 86400.0 if first else 0.0
+    fit_rows = con.execute(
+        "SELECT mag, fault_zone FROM events WHERE mag >= ?", [UNIFORM_MC - 1e-9]
+    ).fetchall()
+    world_gr = b_value([m for m, _ in fit_rows], days=span)
+    zones_gr = b_value([m for m, z in fit_rows if z], days=span)
+    for gr in (world_gr, zones_gr):
+        if gr:
+            gr["note"] = (
+                "fitted on the M4.5+ subset: the catalogue is uniformly complete "
+                "worldwide above M4.5 back to 1990, while smaller events exist "
+                "only for recent months and the Iran region."
+            )
+    zone_n = con.execute(
+        "SELECT count(*) FROM events WHERE fault_zone IS NOT NULL"
+    ).fetchone()[0]
+    seq_cols = (
         "event_id", "time_utc", "lat", "lon", "depth_km", "mag", "mag_type", "place",
         "preferred_source", "in_iran_region", "fault_zone", "significant",
     )
-    rows = con.execute(
-        f"SELECT {', '.join(cols)} FROM events WHERE mag IS NOT NULL ORDER BY time_utc"
+    seq_rows = con.execute(
+        f"SELECT {', '.join(seq_cols)} FROM events WHERE time_utc >= ? ORDER BY time_utc",
+        [now - timedelta(days=SEQUENCE_DAYS)],
     ).fetchall()
-    events = [dict(zip(cols, r)) for r in rows]
-    span = (now - events[0]["time_utc"]).total_seconds() / 86400.0 if events else 0.0
-    zones = [e for e in events if e["fault_zone"]]
-    world_gr = b_value([e["mag"] for e in events], days=span)
-    zones_gr = b_value([e["mag"] for e in zones], days=span)
-    if world_gr and world_gr["mc_method"] == "maximum curvature" and world_gr["mc"] == round(WORLD_FLOOR + DM / 2, 2):
-        world_gr["note"] = (
-            "Mc sits at the M2.5 collection floor: real-time global catalogues are only "
-            "complete above about M4, and the goodness-of-fit Mc needs a longer window to engage."
-        )
-    sequences = find_sequences(events)
+    sequences = find_sequences([dict(zip(seq_cols, r)) for r in seq_rows])
     etas_out = None
-    if events:
-        first_utc = events[0]["time_utc"]
-        times = [(e["time_utc"] - first_utc).total_seconds() / 86400.0 for e in events]
-        etas_out, etas_fit = _catalog_etas(times, [e["mag"] for e in events], span)
+    t_rows = con.execute(
+        "SELECT time_utc, mag FROM events WHERE mag IS NOT NULL ORDER BY time_utc"
+    ).fetchall()
+    if t_rows:
+        first_utc = t_rows[0][0]
+        times = [(t - first_utc).total_seconds() / 86400.0 for t, _ in t_rows]
+        etas_out, etas_fit = _catalog_etas(times, [m for _, m in t_rows], span)
         if etas_fit is not None:
             for s in sequences:
                 s["etas"] = _sequence_etas(s, span, first_utc, etas_fit)
     return {
-        "n": len(events),
+        "n": total,
         "window_days": round(span, 1),
-        "zones": {"n": len(zones), "gr": zones_gr},
+        "zones": {"n": zone_n, "gr": zones_gr},
         "world": {
-            "n": len(events),
+            "n": total,
             "gr": world_gr,
             "collection_floor": WORLD_FLOOR,
         },

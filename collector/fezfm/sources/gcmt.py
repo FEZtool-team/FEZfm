@@ -23,13 +23,14 @@ EVENT_URL = "https://www.globalcmt.org/cgi-bin/globalcmt-cgi-bin/CMT5/form?event
 
 # list=6: "GMT psmeca input" -- lon lat depth mrr mtt mpp mrt mrp mtp iexp name,
 # with the tensor in 10**iexp dyne-cm (r=up, t=south, p=east). Names are
-# YYYYMMDDHHMM+letter since 2004 and MMDDYY+letter before.
+# YYYYMMDDHHMM+letter since 2004 and MMDDYY+letter before. The search form
+# answers at most 999 rows, oldest first, so fetch windows must stay below that.
 PSMECA = re.compile(
     r"^\s*"
     r"(?P<lon>-?\d+(?:\.\d+)?)\s+(?P<lat>-?\d+(?:\.\d+)?)\s+(?P<depth>-?\d+(?:\.\d+)?)\s+"
     r"(?P<mrr>-?\d+(?:\.\d+)?)\s+(?P<mtt>-?\d+(?:\.\d+)?)\s+(?P<mpp>-?\d+(?:\.\d+)?)\s+"
     r"(?P<mrt>-?\d+(?:\.\d+)?)\s+(?P<mrp>-?\d+(?:\.\d+)?)\s+(?P<mtp>-?\d+(?:\.\d+)?)\s+"
-    r"(?P<exp>-?\d+)\s+X\s+Y\s+(?P<name>\d{12}[A-Z]|\d{8}[A-Z])\s*$"
+    r"(?P<exp>-?\d+)\s+X\s+Y\s+(?P<name>\d{12}[A-Z]|\d{6}[A-Z])\s*$"
 )
 
 

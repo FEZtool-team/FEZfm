@@ -15,6 +15,10 @@
     <p v-if="zone.source" class="mt-2 max-w-3xl text-xs text-fez-500">
       Trace: {{ zone.source }}.
     </p>
+    <p class="mt-2 max-w-3xl text-xs text-fez-500">
+      Zone history reaches back to 1990: worldwide events are stored at M4.5 and above, and Iran-region events at
+      every magnitude the sources report. Smaller worldwide events appear only in recent months.
+    </p>
 
     <dl class="mt-6 grid grid-cols-2 gap-3 lg:grid-cols-5">
       <div v-for="s in stats" :key="s.label" class="rounded-lg border border-glass p-4">

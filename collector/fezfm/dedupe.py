@@ -40,9 +40,15 @@ SEQ_WINDOW = timedelta(hours=6)
 # A CMT solution matches an event when the centroid (its time and location)
 # and Mw are consistent with the preferred report. Centroid time lags the
 # origin by seconds to minutes, and for the largest events the centroid can
-# sit well away from the epicentre, so the distance cap grows with magnitude.
+# sit well away from the epicentre, so the distance cap grows 50 km per
+# magnitude unit above 6.5 (Sumatra 2004: about 190 km).
 CMT_MAX_DT = timedelta(seconds=150)
 CMT_BASE_KM = 80.0
+# GCMT names before 2005 carry only the day (MMDDYY+letter), stored as
+# midnight; the origin can be up to a day away (and the day itself can be
+# the local one, one ahead of UTC). Such solutions match within two days.
+CMT_MAX_DT_DAY = timedelta(days=2)
+DAY_PRECISION_END = datetime(2005, 7, 1)
 
 
 @dataclass
@@ -125,22 +131,31 @@ def match_cmts_by(keys: list[tuple[datetime, float, float, float | None]], cmts:
     lo = 0
     for i in order:
         t, lat, lon, mag = keys[i]
-        while lo < len(cmts) and cmts[lo].time_utc < t - CMT_MAX_DT:
+        # Keys before mid-2005 can pair with day-precision solutions, so the
+        # search window is wide there; later keys only see minute-precision
+        # names and keep the narrow window (the bulk of the catalogue).
+        max_dt = CMT_MAX_DT_DAY if t < DAY_PRECISION_END else CMT_MAX_DT
+        while lo < len(cmts) and cmts[lo].time_utc < t - max_dt:
             lo += 1
         best: tuple[float, Cmt] | None = None
         hi = lo
-        while hi < len(cmts) and cmts[hi].time_utc <= t + CMT_MAX_DT:
+        while hi < len(cmts) and cmts[hi].time_utc <= t + max_dt:
             c = cmts[hi]
             hi += 1
+            c_dt = CMT_MAX_DT_DAY if c.day_precision else CMT_MAX_DT
+            if abs(c.time_utc - t) > c_dt:
+                continue
             if c.key() in used:
                 continue
             km = haversine_km(lat, lon, c.lat, c.lon)
-            cap = CMT_BASE_KM + max(0.0, (mag or 6.5) - 6.5) * 20.0
+            # Megathrust centroids sit far from the epicentre (Sumatra 2004:
+            # about 190 km), so the cap grows 50 km per magnitude unit above 6.5.
+            cap = CMT_BASE_KM + max(0.0, (mag or 6.5) - 6.5) * 50.0
             if km > cap:
                 continue
             if mag is not None and abs(c.mw - mag) > MAX_DMAG:
                 continue
-            score = abs((c.time_utc - t).total_seconds()) / CMT_MAX_DT.total_seconds() + km / cap
+            score = abs((c.time_utc - t).total_seconds()) / c_dt.total_seconds() + km / cap
             if best is None or score < best[0]:
                 best = (score, c)
         if best is not None:

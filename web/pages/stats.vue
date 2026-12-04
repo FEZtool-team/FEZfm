@@ -3,10 +3,10 @@
     <header>
       <h1 class="text-3xl font-bold text-fez-50 sm:text-4xl">Statistics</h1>
       <p class="paragraph mt-2 max-w-2xl text-sm">
-        Statistical seismology on the stored catalogue: Gutenberg-Richter magnitude-frequency fits for the whole world
-        and for the events inside the monitored fault zones, depth cross-sections along each zone, modified Omori
-        decay fits for the mainshock-aftershock sequences the Utsu windows found, and ETAS aftershock forecasts for
-        the next 1, 7 and 30 days. The methods are described below the figures.
+        Statistical seismology on the stored catalogue (worldwide back to 1990): Gutenberg-Richter magnitude-frequency
+        fits for the whole world and for the events inside the monitored fault zones, depth cross-sections along each
+        zone, modified Omori decay fits for the mainshock-aftershock sequences the Utsu windows found, and ETAS
+        aftershock forecasts for the next 1, 7 and 30 days. The methods are described below the figures.
       </p>
     </header>
 
@@ -84,8 +84,9 @@
       <section class="mt-8" aria-labelledby="seq-title">
         <h2 id="seq-title" class="text-lg font-semibold text-fez-100">Mainshock-aftershock sequences</h2>
         <p class="paragraph mt-1 text-sm">
-          Mainshocks of M {{ MAIN_MIN_MAG }} and above with at least {{ MIN_AFTERSHOCKS }} aftershocks inside the Utsu
-          windows <BaseMath :tex="UTSU_TEX" />, fit with the modified Omori law.
+          Mainshocks of M {{ MAIN_MIN_MAG }} and above over the last 90 days with at least {{ MIN_AFTERSHOCKS }}
+          aftershocks inside the Utsu windows <BaseMath :tex="UTSU_TEX" />, fit with the modified Omori law. Older
+          sequences are in the monthly news and archive pages.
         </p>
         <div v-if="stats.sequences.length" class="mt-3 grid gap-3">
           <div v-for="s in stats.sequences" :key="s.id" class="rounded-lg border border-glass p-4">
@@ -297,7 +298,7 @@ const fits = computed(() => {
   if (!s) return [];
   return [
     { title: "Monitored fault zones", fit: s.zones?.gr ?? null },
-    { title: `Worldwide (collection floor M${s.world.collection_floor})`, fit: s.world.gr },
+    { title: "Worldwide (M4.5+ since 1990)", fit: s.world.gr },
   ];
 });
 

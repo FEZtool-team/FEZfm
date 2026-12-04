@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import logging
+import time
 from datetime import datetime, timedelta
 from pathlib import Path
 
@@ -10,7 +11,7 @@ import duckdb
 import httpx
 
 from . import db, dedupe
-from .model import SOURCES, utcnow
+from .model import SOURCES, WORLD_MIN_MAG, Cmt, utcnow
 from .sources import emsc, gcmt, irsc, isc, make_client, usgs, usgs_mt
 
 log = logging.getLogger("fezfm")
@@ -32,6 +33,16 @@ CMT_ATTACH_WINDOW = timedelta(days=120)
 # A snapshot from another collector (the IRSC runner in Iran) counts as current
 # for this long. While it is current, its sources are not fetched again here.
 SNAPSHOT_FRESH = timedelta(hours=2)
+# EMSC's real-time catalogue starts in 1998; a historical seed must not burn
+# requests on windows before it existed.
+SOURCE_EARLIEST = {"emsc": datetime(1998, 1, 1)}
+# A source is dropped from a long backfill after this many consecutive failed
+# windows; one gateway blip or 429 storm must not cost 36 years of data.
+MAX_STREAK_FAILS = 3
+# GCMT's search form is queried in chunks no wider than this: the form answers
+# at most 999 rows, oldest first, and a busy year holds about 1,100 solutions,
+# so four months stays well under the cap.
+GCMT_CHUNK = timedelta(days=122)
 
 
 def collect(
@@ -40,6 +51,7 @@ def collect(
     end: datetime,
     sources: list[str] | None = None,
     client: httpx.Client | None = None,
+    minmag: float = WORLD_MIN_MAG,
 ) -> dict[str, dict]:
     """Fetch every source independently. One failing source never stops the others."""
     client = client or make_client()
@@ -48,7 +60,7 @@ def collect(
         mod = SOURCE_MODULES[name]
         started = utcnow()
         try:
-            reports = [r for r in mod.fetch(client, start, end) if r.keep()]
+            reports = [r for r in mod.fetch(client, start, end, minmag=minmag) if r.keep()]
             n_new = db.upsert_reports(con, reports, started)
             db.log_run(con, name, started, utcnow(), True, len(reports), n_new, None)
             summary[name] = {"ok": True, "fetched": len(reports), "new": n_new}
@@ -98,7 +110,7 @@ def rebuild_events(con: duckdb.DuckDBPyConnection, since: datetime | None) -> in
     """Re-merge raw reports from ``since`` (None = everything) into ``events``."""
     context = since - dedupe.SEQ_WINDOW if since else None
     reports = db.raw_since(con, context)
-    cmts = db.cmts_since(con, (context - dedupe.CMT_MAX_DT) if context else None)
+    cmts = db.cmts_since(con, (context - dedupe.CMT_MAX_DT_DAY) if context else None)
     rows = dedupe.to_rows(dedupe.cluster(reports), cmts)
     if since is not None:
         rows = [r for r in rows if r["time_utc"] >= since]
@@ -115,7 +127,7 @@ def attach_cmts(con: duckdb.DuckDBPyConnection, since: datetime) -> int:
     Rows older than the rebuild window are frozen, so a CMT solution that
     arrives late is attached here instead of waiting for a rebuild.
     """
-    cmts = db.cmts_since(con, since - dedupe.CMT_MAX_DT)
+    cmts = db.cmts_since(con, since - dedupe.CMT_MAX_DT_DAY)
     rows = con.execute(
         """
         SELECT event_id, time_utc, lat, lon, mag FROM events
@@ -221,27 +233,82 @@ def backfill_mechanisms(con: duckdb.DuckDBPyConnection, start: datetime, end: da
     return attach_cmts(con, start)
 
 
-def backfill(con: duckdb.DuckDBPyConnection, days: int, sources: list[str] | None = None) -> dict:
+def _collect_gcmt(con: duckdb.DuckDBPyConnection, start: datetime, end: datetime) -> dict:
+    """GCMT solutions over a possibly long span, in bounded chunks."""
+    client = make_client()
+    try:
+        fetched = new = 0
+        t = start
+        while t < end:
+            t2 = min(t + GCMT_CHUNK, end)
+            cmts = _fetch_gcmt_chunk(client, t, t2)
+            fetched += len(cmts)
+            new += db.upsert_cmts(con, cmts, utcnow())
+            log.info("gcmt chunk %s to %s: %d solutions", t.date(), t2.date(), len(cmts))
+            t = t2
+        return {"ok": True, "fetched": fetched, "new": new}
+    finally:
+        client.close()
+
+
+def _fetch_gcmt_chunk(client: httpx.Client, start: datetime, end: datetime) -> list[Cmt]:
+    # globalcmt.org drops connections mid-response often enough that a long
+    # seed would die without retries; a dropped chunk is retried, not skipped.
+    for attempt in range(5):
+        try:
+            return gcmt.fetch(client, start, end)
+        except httpx.HTTPError:
+            if attempt == 4:
+                raise
+            time.sleep(10)
+
+
+def backfill(
+    con: duckdb.DuckDBPyConnection,
+    days: int,
+    sources: list[str] | None = None,
+    minmag: float = WORLD_MIN_MAG,
+    start: datetime | None = None,
+) -> dict:
     """Seed history in 7-day windows (keeps each request well under source limits).
 
-    A source that fails in one window is skipped in the later ones, so an
-    unreachable server (IRSC from GitHub's runners, for example) costs one
-    timeout instead of one per window.
+    ``minmag`` is the worldwide magnitude floor outside the Iran region; a
+    historical seed passes the catalogue's uniform completeness threshold
+    (M4.5 back to 1990) instead of the live M2.5 floor. A source that fails
+    MAX_STREAK_FAILS windows in a row is skipped for the rest, so an
+    unreachable server costs a few timeouts instead of one per window.
     """
     end = utcnow()
-    start = end - timedelta(days=days)
+    start = start or end - timedelta(days=days)
     active = list(sources or SOURCES)
+    earliest = {name: max(start, SOURCE_EARLIEST[name]) for name in active if name in SOURCE_EARLIEST}
     out = []
+    streak = {name: 0 for name in active}
+    windows_total = max(1, int((end - start).total_seconds() / (7 * 86400)) + 1)
+    done = 0
     t = start
     while t < end and active:
         t2 = min(t + timedelta(days=7), end)
-        summary = collect(con, t, t2, active)
-        out.append(summary)
-        failed = [name for name, s in summary.items() if not s["ok"]]
-        if failed:
-            log.warning("skipping %s for the rest of the backfill", ", ".join(failed))
-            active = [name for name in active if name not in failed]
+        todo = [name for name in active if earliest.get(name, start) < t2]
+        if todo:
+            summary = collect(con, t, t2, todo, minmag=minmag)
+            out.append(summary)
+            for name in todo:
+                s = summary.get(name, {})
+                streak[name] = 0 if s.get("ok") else streak[name] + 1
+                if streak[name] >= MAX_STREAK_FAILS:
+                    log.warning("dropping %s after %d consecutive failed windows", name, streak[name])
+                    active.remove(name)
+        done += 1
+        log.info("backfill window %d/%d (%s to %s)", done, windows_total, t, t2)
         t = t2
-    cmt_summary = collect_cmts(con, start, end)
+    if (end - start).days > 30:
+        # A long span is a historical seed: GCMT is the complete reviewed
+        # catalog, while the USGS moment-tensor source fetches per-event
+        # detail pages and is only useful for recent windows. Recent
+        # solutions keep arriving through `fezfm mechanisms`.
+        cmt_summary = {"gcmt": _collect_gcmt(con, start, end)}
+    else:
+        cmt_summary = collect_cmts(con, start, end)
     n = rebuild_events(con, None)
     return {"windows": out, "cmt": cmt_summary, "events_rebuilt": n}

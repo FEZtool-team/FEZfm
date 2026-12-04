@@ -148,6 +148,84 @@ def _nll_grad(
     return nll, grad
 
 
+def _precompute_response(
+    t_ta: np.ndarray,
+    t_tr: np.ndarray,
+    m_tr: np.ndarray,
+    t0: float,
+    t1: float,
+    m0: float,
+    alpha: float,
+    c: float,
+    p: float,
+    block: int = 1024,
+) -> dict:
+    """Per-target trigger sums for fixed alpha, c and p.
+
+    With alpha, c and p fixed, the trigger response at each target,
+
+        S_j = sum_{i: t_i < t_j} w_i (t_j - t_i + c)^-p,   w_i = e^{alpha (m_i - m0)},
+
+    and the trigger part of the integrated intensity,
+
+        g0 = sum_{i: t_i < t1} w_i [ G(t1 - t_i) - G(max(t0 - t_i, 0)) ],
+
+    depend only on the data, so the dense target-by-trigger kernel is built
+    once in blocks and every likelihood evaluation afterwards is O(n_targets).
+    """
+    n_ta = len(t_ta)
+    w0 = np.exp(alpha * (m_tr - m0))
+    s = np.zeros(n_ta)
+    negp = -p
+    for i0 in range(0, len(t_tr), block):
+        i1 = min(i0 + block, len(t_tr))
+        dt = t_ta[None, :] - t_tr[i0:i1, None]
+        u = np.maximum(dt, 0.0) + c
+        # exp(-p ln u) is the same kernel as u^-p to 1 ulp and much faster
+        # than the libm pow path numpy takes for a float exponent.
+        phi = np.where(dt > 0.0, np.exp(negp * np.log(u)), 0.0)
+        s += w0[i0:i1] @ phi
+    U = t1 - t_tr
+    V = np.maximum(t0 - t_tr, 0.0)
+    g0 = float(np.sum(w0 * (_g(U, c, p) - _g(V, c, p))))
+    return {"s": s, "g0": g0}
+
+
+def _nll_fixed(x: np.ndarray, resp: dict, t0: float, t1: float) -> float:
+    """Negative log-likelihood for x = (ln mu, ln K) against a precomputed response."""
+    mu, K = math.exp(x[0]), math.exp(x[1])
+    lam = mu + K * resp["s"]
+    if np.any(lam <= 0.0):
+        return math.inf
+    integ = mu * (t1 - t0) + K * resp["g0"]
+    if not math.isfinite(integ):
+        return math.inf
+    return integ - float(np.sum(np.log(lam)))
+
+
+def _nll_grad_fixed(x: np.ndarray, resp: dict, t0: float, t1: float) -> tuple[float, np.ndarray]:
+    """Negative log-likelihood and gradient for x = (ln mu, ln K).
+
+    d logL / dmu = sum_j 1/lambda_j - T and d logL / dK = sum_j S_j/lambda_j - g0,
+    where the trigger sums S and g0 are the precomputed response.
+    """
+    mu, K = math.exp(x[0]), math.exp(x[1])
+    lam = mu + K * resp["s"]
+    if np.any(lam <= 0.0):
+        return math.inf, np.zeros(2)
+    inv = 1.0 / lam
+    nll = mu * (t1 - t0) + K * resp["g0"] - float(np.sum(np.log(lam)))
+    if not math.isfinite(nll):
+        return math.inf, np.zeros(2)
+    grad = np.array(
+        [
+            mu * ((t1 - t0) - float(np.sum(inv))),
+            K * (resp["g0"] - float(np.sum(resp["s"] * inv))),
+        ]
+    )
+    return nll, grad
+
+
 ORDER = ("mu", "k", "alpha", "c", "p")
 
 
@@ -200,7 +278,10 @@ def fit(
     ``fixed`` holds parameters at fixed values (natural units) and fits the
     rest. A catalogue window of a few months cannot separate the background
     rate from long-memory triggering, so the catalogue fit fixes alpha, c
-    and p to standard global values and fits mu and K.
+    and p to standard global values and fits mu and K. When all three of
+    alpha, c and p are fixed, the per-target trigger sums depend only on the
+    data and are precomputed once in blocks, so a 300k-trigger catalogue
+    still fits in seconds.
     """
     fixed = fixed or {}
     free_idx = [i for i, name in enumerate(ORDER) if name not in fixed]
@@ -232,11 +313,23 @@ def fit(
                 xi += 1
         return full
 
-    def f(x):
-        return _nll(pack(x), t_tr, m_tr, t_ta, t0, t1, m0)
+    fast = "alpha" in fixed and "c" in fixed and "p" in fixed
+    if fast:
+        resp = _precompute_response(t_ta, t_tr, m_tr, t0, t1, m0, fixed["alpha"], fixed["c"], fixed["p"])
 
-    def fg(x):
-        return _nll_grad(pack(x), t_tr, m_tr, t_ta, t0, t1, m0)
+        def f(x):
+            return _nll_fixed(x, resp, t0, t1)
+
+        def fg(x):
+            return _nll_grad_fixed(x, resp, t0, t1)
+    else:
+
+        def f(x):
+            return _nll(pack(x), t_tr, m_tr, t_ta, t0, t1, m0)
+
+        def fg(x):
+            nll, g = _nll_grad(pack(x), t_tr, m_tr, t_ta, t0, t1, m0)
+            return nll, g[free_idx]
 
     bounds = tuple(_BOUNDS[i] for i in free_idx)
     best = None

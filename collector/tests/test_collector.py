@@ -237,18 +237,19 @@ def test_headline_zone_label():
 
 
 def test_backfill_skips_a_source_after_it_fails(con, monkeypatch):
-    calls = {"down": 0, "up": 0}
+    calls = {"down": 0, "up": 0, "minmag": None}
 
     class Down:
         @staticmethod
-        def fetch(client, start, end):
+        def fetch(client, start, end, minmag=0.0):
             calls["down"] += 1
             raise TimeoutError("connect timed out")
 
     class Up:
         @staticmethod
-        def fetch(client, start, end):
+        def fetch(client, start, end, minmag=0.0):
             calls["up"] += 1
+            calls["minmag"] = minmag
             return []
 
     monkeypatch.setattr(pipeline, "SOURCE_MODULES", {"down": Down, "up": Up})
@@ -263,8 +264,8 @@ def test_backfill_skips_a_source_after_it_fails(con, monkeypatch):
 
     monkeypatch.setattr(pipeline, "gcmt", NoSolutions)
     monkeypatch.setattr(pipeline, "usgs_mt", NoSolutions)
-    result = pipeline.backfill(con, days=21, sources=["down", "up"])
-    assert calls == {"down": 1, "up": 3}  # three 7-day windows, "down" tried once
+    result = pipeline.backfill(con, days=21, sources=["down", "up"], minmag=4.5)
+    assert calls == {"down": 3, "up": 3, "minmag": 4.5}  # dropped after 3 consecutive failures
     assert result["windows"][0]["down"]["ok"] is False
 
 
@@ -295,7 +296,7 @@ def test_fresh_snapshot_replaces_fetching_that_source(con, reports, tmp_path, mo
         def __init__(self, name):
             self.name = name
 
-        def fetch(self, client, start, end):
+        def fetch(self, client, start, end, minmag=0.0):
             calls.append(self.name)
             return []
 

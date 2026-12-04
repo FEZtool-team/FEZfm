@@ -131,5 +131,37 @@ def test_forecast_ci_uses_natural_unit_covariance():
     assert abs(hi - (3.5 + 1.96 * sd)) < 1e-9
 
 
+def test_fixed_path_matches_dense_evaluation():
+    # With alpha, c and p fixed the blocked precomputation must reproduce
+    # the dense likelihood and gradient, and the fit must honour the fixed
+    # values (with no standard errors for them).
+    rng = np.random.default_rng(11)
+    t = np.sort(rng.uniform(0.0, 300.0, 400))
+    m = rng.uniform(4.0, 6.5, 400)
+    t1, t0 = t[-1], t[-1] - 45.0
+    tr = t < t1 - 1e-12
+    ta = (t > t0 + 1e-12) & (t <= t1 + 1e-12)
+    t_tr, m_tr, t_ta = t[tr], m[tr], t[ta]
+    fixed = {"alpha": 1.0, "c": 0.01, "p": 1.1}
+    resp = etas._precompute_response(t_ta, t_tr, m_tr, t0, t1, 4.0, fixed["alpha"], fixed["c"], fixed["p"])
+    full = np.array([math.log(0.2), math.log(0.03), math.log(fixed["alpha"]), math.log(fixed["c"]), math.log(fixed["p"] - 1.0)])
+    nll_fast = etas._nll_fixed(full[[0, 1]], resp, t0, t1)
+    nll_dense = etas._nll(full, t_tr, m_tr, t_ta, t0, t1, 4.0)
+    assert abs(nll_fast - nll_dense) <= 1e-9 * max(abs(nll_dense), 1.0)
+    nll2, grad2 = etas._nll_grad_fixed(full[[0, 1]], resp, t0, t1)
+    nll3, grad5 = etas._nll_grad(full, t_tr, m_tr, t_ta, t0, t1, 4.0)
+    assert abs(nll2 - nll3) <= 1e-9 * max(abs(nll3), 1.0)
+    assert np.allclose(grad2, grad5[[0, 1]], rtol=1e-9, atol=1e-9)
+    events = simulate(rng, 0.35, 0.05, 1.0, 0.01, 1.1, m0=4.0, b=1.0, T=1095.0)
+    times = [e[0] for e in events]
+    mags = [e[1] for e in events]
+    fit = etas.fit(times, mags, t1=times[-1], m0=4.0, fit_days=times[-1], seed=3, fixed=fixed)
+    assert fit is not None
+    for key, val in fixed.items():
+        assert math.isclose(fit["params"][key], val, rel_tol=1e-12)
+        assert fit["se"][key] is None
+    assert all(math.isfinite(v) for k, v in fit["se"].items() if v is not None)
+
+
 def test_fit_needs_enough_events():
     assert etas.fit([1.0, 2.0], [4.1, 4.2], t1=3.0) is None

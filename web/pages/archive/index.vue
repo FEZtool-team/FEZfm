@@ -3,8 +3,10 @@
     <header>
       <h1 class="text-3xl font-bold text-fez-50 sm:text-4xl">Archive</h1>
       <p class="paragraph mt-2 max-w-2xl text-sm">
-        Every merged event the monitor has stored, one calendar month (UTC) at a time. Each month is also available as
-        CSV and JSON.
+        Every merged event the monitor has stored, one calendar month (UTC) at a time, back to 1990. Each month is
+        also available as CSV and JSON. History is worldwide M4.5 and above (the catalogue's uniform completeness),
+        while the Iran region holds every magnitude the sources report; recent months also hold smaller worldwide
+        events.
       </p>
     </header>
 

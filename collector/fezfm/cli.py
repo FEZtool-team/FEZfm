@@ -5,11 +5,11 @@ from __future__ import annotations
 import argparse
 import json
 import logging
-from datetime import timedelta
+from datetime import datetime, timedelta
 from pathlib import Path
 
 from . import db, export, faults, pipeline, waveforms
-from .model import utcnow
+from .model import WORLD_MIN_MAG, utcnow
 
 DEFAULT_DB = "fezfm.duckdb"
 DEFAULT_OUT = "../web/public/data"
@@ -36,7 +36,15 @@ def main(argv: list[str] | None = None) -> None:
 
     b = sub.add_parser("backfill", help="seed history")
     b.add_argument("--db", default=argparse.SUPPRESS, help=argparse.SUPPRESS)
-    b.add_argument("--days", type=int, default=30)
+    b.add_argument("--days", type=int, default=30, help="days to look back (default: %(default)s)")
+    b.add_argument("--start", default=None, help="absolute start date instead of --days, e.g. 1990-01-01")
+    b.add_argument(
+        "--minmag",
+        type=float,
+        default=WORLD_MIN_MAG,
+        help="worldwide magnitude floor outside the Iran region "
+        "(default: %(default)s; use 4.5 for a historical seed)",
+    )
     b.add_argument("--source", action="append", choices=list(pipeline.SOURCE_MODULES))
 
     e = sub.add_parser("export", help="write site data files")
@@ -84,7 +92,8 @@ def main(argv: list[str] | None = None) -> None:
         if args.cmd == "collect":
             result = pipeline.run(con, args.source, args.snapshot)
         elif args.cmd == "backfill":
-            result = pipeline.backfill(con, args.days, args.source)
+            start = datetime.fromisoformat(args.start) if args.start else None
+            result = pipeline.backfill(con, args.days, args.source, args.minmag, start)
         elif args.cmd == "mechanisms":
             end = utcnow()
             result = {"attached": pipeline.backfill_mechanisms(con, end - timedelta(days=args.days), end)}

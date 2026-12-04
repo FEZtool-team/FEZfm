@@ -105,7 +105,9 @@ def _fetch_chunk(client: httpx.Client, start: datetime, end: datetime) -> list[R
     return parse_bulletin(b.content.decode("utf-8", errors="replace"))
 
 
-def fetch(client: httpx.Client, start: datetime, end: datetime) -> list[Report]:
+def fetch(client: httpx.Client, start: datetime, end: datetime, minmag: float = 0.0) -> list[Report]:
+    # IRSC reports the Iran region only, where every magnitude is kept, so
+    # minmag exists just for a uniform source interface.
     reports: list[Report] = []
     t = start
     while t < end:

@@ -91,3 +91,10 @@ class Cmt:
     def key(self) -> str:
         """Primary key in cmt_solutions: the source plus the solution name."""
         return f"{self.source}:{self.name}"
+
+    @property
+    def day_precision(self) -> bool:
+        """True for pre-2005 GCMT solutions: the name dates only the day
+        (MMDDYY+letter), so ``time_utc`` is midnight and the origin can be
+        up to a day away."""
+        return self.source == "gcmt" and len(self.name) == 7

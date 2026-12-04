@@ -53,7 +53,7 @@ def _query(client: httpx.Client, params: dict) -> list[Report]:
     return parse(r.json())
 
 
-def fetch(client: httpx.Client, start: datetime, end: datetime) -> list[Report]:
+def fetch(client: httpx.Client, start: datetime, end: datetime, minmag: float = WORLD_MIN_MAG) -> list[Report]:
     window = {"starttime": iso(start), "endtime": iso(end)}
     region = {
         "minlatitude": IRAN_REGION["min_lat"],
@@ -62,5 +62,5 @@ def fetch(client: httpx.Client, start: datetime, end: datetime) -> list[Report]:
         "maxlongitude": IRAN_REGION["max_lon"],
     }
     reports = _query(client, {**window, **region})
-    reports += _query(client, {**window, "minmagnitude": WORLD_MIN_MAG})
+    reports += _query(client, {**window, "minmagnitude": minmag})
     return reports

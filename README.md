@@ -15,6 +15,8 @@ FEZfm v1 is an earthquake and fault-zone monitor. Every 30 minutes it collects r
 
 Every event inside the region box is kept; elsewhere M2.5 and above. Each event is tagged with its country (or the nearest one within about 150 km offshore) for the site's country filter, which accepts several countries at once for regional studies.
 
+The stored catalogue reaches back to 1990. Live collection keeps the M2.5 worldwide floor, and the historical seed used the catalogue's uniform worldwide completeness, M4.5, back to 1990 (the Iran region is stored at every magnitude each source reports). EMSC's own catalogue starts in 1998; IRSC is not part of the historical seed because its online bulletin starts in 2006 and its site is unreachable from GitHub's runners.
+
 ## How it works
 
 ```
@@ -118,7 +120,8 @@ Collector (needs [uv](https://docs.astral.sh/uv/)):
 ```bash
 cd collector
 uv run pytest -q
-uv run fezfm backfill --days 7      # creates fezfm.duckdb
+uv run fezfm backfill --days 7                  # creates fezfm.duckdb
+uv run fezfm backfill --start 1990-01-01 --minmag 4.5   # historical seed to 1990
 uv run fezfm collect                # what the schedule runs
 uv run fezfm export                 # writes ../web/public/data
 ```

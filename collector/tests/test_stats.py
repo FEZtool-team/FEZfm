@@ -2,9 +2,11 @@ import math
 import random
 from datetime import datetime, timedelta
 
+import numpy as np
 import pytest
 
 from fezfm import stats
+from fezfm.geo import haversine_km
 from fezfm.stats import b_value, fmd, find_sequences, mc_maxcurv, omori_fit, utsu_window
 
 
@@ -194,3 +196,41 @@ def test_find_sequences_skips_small_and_bare():
     assert find_sequences([ev(datetime(2026, 1, 1), 27.6, 57.4, 3.9)]) == []
     rows = [ev(datetime(2026, 1, 1), 27.6, 57.4, 5.0), ev(datetime(2026, 1, 2), 27.6, 57.4, 3.5)]
     assert find_sequences(rows) == []  # only one aftershock
+
+
+def test_utsu_box_never_rejects_a_close_pair():
+    # Property check of the bounding-box pre-filter against the haversine
+    # distance itself: a pair the box rejects must really be farther than r.
+    # Random pairs over the whole globe and r across the Utsu range.
+    rng = np.random.default_rng(12)
+    for _ in range(40000):
+        lat1 = rng.uniform(-90.0, 90.0)
+        lon1 = rng.uniform(-180.0, 180.0)
+        lat2 = rng.uniform(-90.0, 90.0)
+        lon2 = rng.uniform(-180.0, 180.0)
+        r = float(rng.uniform(2.0, 600.0))
+        l1 = np.radians([lat1, lat2])
+        c1 = np.cos(np.abs(l1))
+        d1 = np.radians([lon1, lon2])
+        outside = stats._outside_utsu_box(l1[0], d1[0], c1[0], l1[1], d1[1], c1[1], r)
+        if outside:
+            assert haversine_km(lat1, lon1, lat2, lon2) > r
+    # Near-threshold pairs: every pair within r must pass the box, at the
+    # largest Utsu radius where the pi/2 margin is widest.
+    r = 600.0
+    for _ in range(40000):
+        lat1 = rng.uniform(-90.0, 90.0)
+        lon1 = rng.uniform(-180.0, 180.0)
+        bearing = rng.uniform(0.0, 2.0 * np.pi)
+        d = rng.uniform(0.0, r)
+        lat2 = lat1 + np.degrees(d / 111.195) * np.cos(bearing)
+        lon2 = lon1 + np.degrees(d / 111.195) * np.sin(bearing) / max(np.cos(np.radians(lat1)), 0.05)
+        if not -90.0 <= lat2 <= 90.0 or not -180.0 <= lon2 <= 180.0:
+            continue
+        d_km = haversine_km(lat1, lon1, lat2, lon2)
+        if d_km > r:
+            continue
+        l1 = np.radians([lat1, lat2])
+        c1 = np.cos(np.abs(l1))
+        d1 = np.radians([lon1, lon2])
+        assert not stats._outside_utsu_box(l1[0], d1[0], c1[0], l1[1], d1[1], c1[1], r)
