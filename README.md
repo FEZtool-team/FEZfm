@@ -2,7 +2,7 @@
 
 Fault and geohazard monitoring, part of [FEZtool](https://feztool.com/). Live at **[fezfm.feztool.com](https://fezfm.feztool.com/)**; overview at [feztool.com/fezfm](https://feztool.com/fezfm/).
 
-FEZfm v1 is an earthquake and fault-zone monitor. Every 30 minutes it collects reports from USGS, EMSC and the ISC Bulletin, merges them, stores them in DuckDB, and publishes a feed, a map of focal-mechanism beach balls, monthly news reports, statistical seismology (Gutenberg-Richter and Omori fits, depth cross-sections along the fault zones) and downloadable data to GitHub Pages. It needs no server.
+FEZfm v1 is an earthquake and fault-zone monitor. Every 30 minutes it collects reports from USGS, EMSC and the ISC Bulletin, merges them, stores them in DuckDB, and publishes a feed, a map of focal-mechanism beach balls, monthly news reports, statistical seismology (Gutenberg-Richter and Omori fits, ETAS aftershock forecasts, depth cross-sections along the fault zones) and downloadable data to GitHub Pages. It needs no server.
 
 | Source | Coverage | How |
 |---|---|---|
@@ -83,6 +83,12 @@ and the standard error of p is closed form from the observed Fisher information,
 $$\sigma_p = 1 / \sqrt{n \ \mathrm{Var}[\ln(t + c)]}$$
 
 Sequences with at least 10 aftershocks get an Omori fit; sequences with fewer are listed without one.
+
+ETAS forecasts. The temporal ETAS model (Ogata 1988) is fit to the stored catalogue at and above M0 = 4.0, with the conditional intensity
+
+$$\lambda(t \mid H_t) = \mu + \sum_{i:\ t_i < t} K \ e^{\alpha (M_i - M_0)} \ (t - t_i + c)^{-p}$$
+
+alpha, c and p are held at standard global values (1.0, 0.01 days, 1.1) because a short catalogue window cannot separate the background rate from long-memory triggering; mu and K are fitted by maximum likelihood (L-BFGS-B with closed-form gradients) over the last 45 days of targets, with every earlier stored event as a trigger. The statistics page shows the expected number of events worldwide over the next 1, 7 and 30 days with 95% delta-method intervals from the observed Fisher information, and each mainshock-aftershock sequence gets its own forecast with mu = 0 conditioned on the sequence's events.
 
 ## Waveforms
 

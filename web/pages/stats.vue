@@ -4,9 +4,9 @@
       <h1 class="text-3xl font-bold text-fez-50 sm:text-4xl">Statistics</h1>
       <p class="paragraph mt-2 max-w-2xl text-sm">
         Statistical seismology on the stored catalogue: Gutenberg-Richter magnitude-frequency fits for the whole world
-        and for the events inside the monitored fault zones, depth cross-sections along each zone, and modified Omori
-        decay fits for the mainshock-aftershock sequences the Utsu windows found. The methods are described below the
-        figures.
+        and for the events inside the monitored fault zones, depth cross-sections along each zone, modified Omori
+        decay fits for the mainshock-aftershock sequences the Utsu windows found, and ETAS aftershock forecasts for
+        the next 1, 7 and 30 days. The methods are described below the figures.
       </p>
     </header>
 
@@ -100,6 +100,18 @@
               <p class="text-xs text-fez-400">profile-likelihood MLE (Ogata 1983), sigma_p from the observed Fisher information</p>
             </div>
             <p v-if="s.omori?.note" class="mt-1 text-xs text-fm-300">{{ s.omori.note }}</p>
+            <div v-if="s.etas" class="mt-2 rounded-lg border border-glass p-3">
+              <p class="text-xs text-fez-400">
+                ETAS forecast for this sequence (no background term), expected aftershocks in the next
+              </p>
+              <div class="mt-1 grid gap-1 text-sm tabular-nums text-fez-100 sm:grid-cols-3">
+                <p v-for="h in ['1', '7', '30']" :key="h">
+                  {{ h }} day{{ h === "1" ? "" : "s" }}:
+                  <span class="font-medium text-fez-50">{{ s.etas[h].n.toFixed(1) }}</span>
+                  <span class="text-xs text-fez-400">({{ s.etas[h].lo.toFixed(1) }} to {{ s.etas[h].hi.toFixed(1) }})</span>
+                </p>
+              </div>
+            </div>
             <StatsOmoriChart v-if="s.omori" class="mt-3" :t_hours="s.t_hours" :omori="s.omori" />
             <p v-else class="mt-2 text-sm text-fez-400">Too few aftershocks for a stable Omori fit.</p>
           </div>
@@ -108,6 +120,56 @@
           No sequences in the current window: the catalogue so far holds no M {{ MAIN_MIN_MAG }}+ mainshock with
           {{ MIN_AFTERSHOCKS }} or more aftershocks inside its Utsu windows.
         </p>
+      </section>
+
+      <section v-if="stats.etas" class="mt-8" aria-labelledby="etas-title">
+        <h2 id="etas-title" class="text-lg font-semibold text-fez-100">ETAS forecast</h2>
+        <p class="paragraph mt-1 text-sm">
+          The temporal ETAS model (Ogata 1988) fit to the whole stored catalogue at and above
+          M{{ stats.etas.m0.toFixed(1) }}, with its expected number of events worldwide over the next 1, 7 and 30
+          days. The expectation is a global average rate: it is not a prediction for any one place, and it rests on
+          the assumption that the last {{ stats.etas.fit_days.toLocaleString("en-GB", { maximumFractionDigits: 0 }) }}
+          days of activity repeat at the same rate.
+        </p>
+        <div class="mt-3 grid gap-3 lg:grid-cols-2">
+          <div class="rounded-lg border border-glass p-4">
+            <h3 class="text-sm text-fez-400">Fitted model</h3>
+            <div class="mt-2 grid gap-1 text-sm tabular-nums text-fez-100">
+              <p>
+                <BaseMath tex="\mu" /> = <span class="font-medium text-fez-50">{{ stats.etas.params.mu.toFixed(2) }}</span>
+                ± {{ stats.etas.se.mu?.toFixed(2) ?? "–" }} events/day (background)
+              </p>
+              <p>
+                <BaseMath tex="K" /> = <span class="font-medium text-fez-50">{{ stats.etas.params.k.toFixed(3) }}</span>
+                ± {{ stats.etas.se.k?.toFixed(3) ?? "–" }} events/day (productivity)
+              </p>
+              <p class="text-xs text-fez-400">
+                <BaseMath tex="\alpha" />, <BaseMath tex="c" /> and <BaseMath tex="p" /> held at
+                {{ stats.etas.fixed.alpha }}, {{ stats.etas.fixed.c }} days and {{ stats.etas.fixed.p }}: the
+                {{ stats.etas.fit_days.toLocaleString("en-GB", { maximumFractionDigits: 0 }) }}-day window cannot
+                separate the background rate from long-memory triggering, so only <BaseMath tex="\mu" /> and
+                <BaseMath tex="K" /> are fitted.
+              </p>
+            </div>
+            <p v-if="stats.etas.note" class="mt-2 text-xs text-fm-300">{{ stats.etas.note }}</p>
+          </div>
+          <div class="rounded-lg border border-glass p-4">
+            <h3 class="text-sm text-fez-400">
+              Expected events worldwide, M{{ stats.etas.m0.toFixed(1) }} and above
+            </h3>
+            <dl class="mt-2 grid grid-cols-3 gap-3 text-center">
+              <div v-for="h in ['1', '7', '30']" :key="h">
+                <dt class="text-xs text-fez-400">{{ h === "1" ? "next day" : `next ${h} days` }}</dt>
+                <dd class="mt-1 text-2xl font-semibold tabular-nums text-fez-50">
+                  {{ stats.etas.forecast[h].n.toFixed(0) }}
+                </dd>
+                <dd class="text-xs tabular-nums text-fez-400">
+                  95%: {{ stats.etas.forecast[h].lo.toFixed(0) }} to {{ stats.etas.forecast[h].hi.toFixed(0) }}
+                </dd>
+              </div>
+            </dl>
+          </div>
+        </div>
       </section>
 
       <section class="mt-8" aria-labelledby="methods-title">
@@ -125,7 +187,7 @@
             <p class="mt-2 text-sm text-fez-100">
               with its standard error after Shi &amp; Bolt (1982),
             </p>
-            <BaseMath display tex="\sigma_b = 2.30\, b^2 \sqrt{\frac{1}{n(n-1)} \sum_{i=1}^{n} \left(m_i - \bar{m}\right)^2}" />
+            <BaseMath display tex="\sigma_b = 2.30\ b^2 \sqrt{\frac{1}{n(n-1)} \sum_{i=1}^{n} \left(m_i - \bar{m}\right)^2}" />
             <p class="mt-2 text-sm text-fez-100">
               and the a-value <BaseMath tex="a = \log_{10} n + b\left(M_c - \Delta m/2\right)" /> counts the
               events above <BaseMath tex="M_c" />; its annual rate is
@@ -151,14 +213,39 @@
               <BaseMath tex="\Lambda(T) = \dfrac{K}{1-p}\left[\left(T + c\right)^{1-p} - c^{1-p}\right]" />.
               The standard error of <BaseMath tex="p" /> is closed form from the observed Fisher information,
             </p>
-            <BaseMath display tex="\sigma_p = \left[\, n \cdot \mathrm{Var}_p\!\left(\ln(t + c)\right) \right]^{-1/2}" />
+            <BaseMath display tex="\sigma_p = \left[\ n \cdot \mathrm{Var}_p\!\left(\ln(t + c)\right) \right]^{-1/2}" />
             <p class="mt-2 text-sm text-fez-100">A fit needs at least 10 aftershocks.</p>
+          </div>
+          <div class="rounded-lg border border-glass p-4 lg:col-span-2">
+            <h3 class="text-sm text-fez-400">ETAS model</h3>
+            <p class="mt-2 text-sm text-fez-100">
+              The conditional intensity of the temporal ETAS model (Ogata 1988) at time
+              <BaseMath tex="t" />, given the history <BaseMath tex="H_t" />, is
+            </p>
+            <BaseMath
+              display
+              tex="\lambda(t \mid H_t) = \mu + \sum_{i:\ t_i < t} K\ e^{\alpha (M_i - M_0)} \left(t - t_i + c\right)^{-p}"
+            />
+            <p class="mt-2 text-sm text-fez-100">
+              with the background rate <BaseMath tex="\mu" />, the productivity <BaseMath tex="K" /> of a trigger of
+              magnitude <BaseMath tex="M_i" /> above the reference <BaseMath tex="M_0 = 4.0" />, and the Omori-Utsu
+              decay <BaseMath tex="(t - t_i + c)^{-p}" />. The log-likelihood is maximised with L-BFGS-B using closed
+              form gradients over the last 45 days of targets, with every earlier stored event as a trigger. Because
+              a short catalogue window cannot resolve the background rate against long-memory triggering,
+              <BaseMath tex="\alpha" />, <BaseMath tex="c" /> and <BaseMath tex="p" /> are held at the standard global
+              values 1.0, 0.01 days and 1.1, and only <BaseMath tex="\mu" /> and <BaseMath tex="K" /> are fitted.
+              Standard errors come from the observed Fisher information; the 95% forecast intervals use the delta
+              method with the fitted parameter covariance. A sequence forecast sets
+              <BaseMath tex="\mu = 0" /> and conditions on that sequence's own events.
+            </p>
+            <p class="mt-2 text-sm text-fez-100">Reference: Ogata (1988) J. Amer. Statist. Assoc. 83, 9.</p>
           </div>
         </div>
         <p class="paragraph mt-4 max-w-3xl text-xs">
           References: Aki (1965) Bull. Earthquake Res. Inst. 43, 237; Utsu (1965) Geophys. Bull. Hokkaido Univ. 13, 99;
           Shi &amp; Bolt (1982) Bull. Seismol. Soc. Am. 72, 1677; Wiemer &amp; Wyss (2000) Bull. Seismol. Soc. Am. 90,
-          859; Ogata (1983) J. Phys. Earth 31, 115; Utsu (1961) Geophys. Mag. 30, 521.
+          859; Ogata (1983) J. Phys. Earth 31, 115; Utsu (1961) Geophys. Mag. 30, 521; Ogata (1988) J. Amer. Statist.
+          Assoc. 83, 9.
         </p>
       </section>
     </template>
@@ -216,9 +303,9 @@ const fits = computed(() => {
 
 usePageSeo({
   path: "/stats/",
-  title: "Earthquake statistics: Gutenberg-Richter, Omori and depth sections | FEZfm",
+  title: "Earthquake statistics: Gutenberg-Richter, Omori, ETAS and depth sections | FEZfm",
   description:
-    "Statistical seismology on the FEZfm catalogue: b-values above Mc, magnitude-frequency curves worldwide and for the monitored fault zones, depth cross-sections along each zone, and modified Omori fits for mainshock-aftershock sequences.",
+    "Statistical seismology on the FEZfm catalogue: b-values above Mc, magnitude-frequency curves worldwide and for the monitored fault zones, depth cross-sections along each zone, modified Omori fits for mainshock-aftershock sequences, and ETAS aftershock forecasts for the next 1, 7 and 30 days.",
 });
 const site = useRuntimeConfig().public.siteUrl;
 useJsonLd(() => [
@@ -228,7 +315,7 @@ useJsonLd(() => [
     "@id": `${site}/stats/#dataset`,
     name: "FEZfm earthquake statistics",
     description:
-      "Gutenberg-Richter magnitude-frequency fits, fault-zone depth cross-sections and modified Omori decay fits computed from the FEZfm earthquake catalogue.",
+      "Gutenberg-Richter magnitude-frequency fits, fault-zone depth cross-sections, modified Omori decay fits and ETAS aftershock forecasts computed from the FEZfm earthquake catalogue.",
     url: `${site}/stats/`,
     publisher: { "@id": ORGANIZATION_ID },
     isBasedOn: { "@id": `${site}/downloads/#dataset` },

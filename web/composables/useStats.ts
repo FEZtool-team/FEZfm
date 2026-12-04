@@ -28,6 +28,24 @@ export interface OmoriFit {
   note?: string;
 }
 
+export interface EtasForecast {
+  n: number; // expected events
+  lo: number; // 95% interval (delta method)
+  hi: number;
+}
+
+export interface EtasCatalogFit {
+  m0: number;
+  fixed: { alpha: number; c: number; p: number };
+  fit_days: number;
+  n_targets: number;
+  n_triggers: number;
+  params: { mu: number; k: number; alpha: number; c: number; p: number };
+  se: { mu: number | null; k: number | null; alpha: number | null; c: number | null; p: number | null };
+  forecast: Record<string, EtasForecast>;
+  note?: string;
+}
+
 export interface SequenceStat {
   id: string;
   t: string;
@@ -42,6 +60,8 @@ export interface SequenceStat {
   floor: number;
   omori: OmoriFit | null;
   t_hours: number[];
+  /** Per-sequence ETAS forecast (no background term), keyed by horizon in days. */
+  etas?: Record<string, EtasForecast> | null;
 }
 
 export interface StatsPayload {
@@ -51,6 +71,7 @@ export interface StatsPayload {
   zones?: { n: number; gr: GrFit | null };
   world: { n: number; gr: GrFit | null; collection_floor: number };
   sequences: SequenceStat[];
+  etas?: EtasCatalogFit | null;
 }
 
 /** data/stats.json, from the prerender payload where there is one. */
