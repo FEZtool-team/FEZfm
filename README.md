@@ -30,7 +30,8 @@ Monitor workflow, GitHub Actions (every 30 min)
   ├─ fezfm mechanisms  USGS moment tensors for the stored history, attached to old events
   ├─ fezfm waveforms   one trace plot per significant event (nearest stations), data/waveforms/<id>.png
   ├─ fezfm export      web/public/data: latest.json, feed.xml, CSV / JSON / GeoJSON / Parquet downloads,
-  │                    monthly archive (archive/YYYY-MM.json and .csv), monthly news reports
+  │                    monthly archive (archive/YYYY-MM.json and .csv, plus the density grids
+  │                    archive/YYYY-MM.grid.json and per-viewport cells archive/cells/), monthly news reports
   │                    (news/YYYY-MM.json), beach balls (beachballs/<source>-<name>.svg), stats.json,
   │                    zone profiles (zones.json, zones/<NAME>.csv)
   └─ nuxt generate  →  GitHub Pages

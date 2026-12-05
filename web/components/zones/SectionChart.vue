@@ -5,19 +5,29 @@
     </text>
     <!-- kink lines: trace segment boundaries -->
     <g v-for="(k, i) in kinks" :key="`kink-${i}`">
-      <line :x1="pad.l" :y1="y(k)" :x2="W - pad.r" :y2="y(k)" class="stroke-glass-strong" stroke-width="1" stroke-dasharray="5 4" />
+      <line :x1="pad.l" :y1="y(k)" :x2="W - padR" :y2="y(k)" class="stroke-glass-strong" stroke-width="1" stroke-dasharray="5 4" />
     </g>
 
     <!-- y ticks: distance along the trace -->
     <g v-for="t in yTicks" :key="`y-${t}`">
-      <line :x1="pad.l" :y1="y(t)" :x2="W - pad.r" :y2="y(t)" class="stroke-glass" stroke-width="1" />
+      <line :x1="pad.l" :y1="y(t)" :x2="W - padR" :y2="y(t)" class="stroke-glass" stroke-width="1" />
       <text :x="pad.l - 6" :y="y(t) + 3" text-anchor="end" class="fill-fez-400" :style="font">{{ t }}</text>
     </g>
 
-    <!-- x ticks: time or depth -->
+    <!-- x ticks: time labels are tilted (fanning out from the ticks) so long
+      date labels never collide; depth stays horizontal -->
     <g v-for="t in xTicks" :key="`x-${t.v}`">
-      <line :x1="px(t.v)" :y1="H - pad.b" :x2="px(t.v)" :y2="H - pad.b + 4" class="stroke-glass-strong" stroke-width="1" />
-      <text :x="px(t.v)" :y="H - pad.b + 16" text-anchor="middle" class="fill-fez-400" :style="font">{{ t.label }}</text>
+      <line :x1="px(t.v)" :y1="H - padB" :x2="px(t.v)" :y2="H - padB + 4" class="stroke-glass-strong" stroke-width="1" />
+      <text
+        v-if="tilted"
+        :transform="`translate(${px(t.v)} ${H - padB + 5}) rotate(${t.end ? -TILT : TILT})`"
+        :x="t.end ? -6 : 6"
+        y="10"
+        :text-anchor="t.end ? 'end' : 'start'"
+        class="fill-fez-400"
+        :style="font"
+      >{{ t.label }}</text>
+      <text v-else :x="px(t.v)" :y="H - padB + 16" text-anchor="middle" class="fill-fez-400" :style="font">{{ t.label }}</text>
     </g>
 
     <!-- events: larger magnitudes first so the small ones stay visible -->
@@ -36,22 +46,22 @@
 
     <!-- depth legend -->
     <g v-for="(s, i) in depthLegend" :key="`dl-${i}`">
-      <circle :cx="W - pad.r - 76 + i * 34" :cy="pad.t + 8" r="5" :class="s.fill" class="stroke-map-ink" stroke-width="0.75" />
-      <text :x="W - pad.r - 76 + i * 34" :y="pad.t + 22" text-anchor="middle" class="fill-fez-400" :style="font">{{ s.label }}</text>
+      <circle :cx="W - padR - 76 + i * 34" :cy="pad.t + 8" r="5" :class="s.fill" class="stroke-map-ink" stroke-width="0.75" />
+      <text :x="W - padR - 76 + i * 34" :y="pad.t + 22" text-anchor="middle" class="fill-fez-400" :style="font">{{ s.label }}</text>
     </g>
-    <text :x="W - pad.r - 76 - 22" :y="pad.t + 22" text-anchor="end" class="fill-fez-400" :style="font">depth, km</text>
+    <text :x="W - padR - 76 - 22" :y="pad.t + 22" text-anchor="end" class="fill-fez-400" :style="font">depth, km</text>
 
     <!-- magnitude legend -->
     <g v-for="(m, i) in magLegend" :key="`ml-${i}`">
-      <circle :cx="W - pad.r - 76 + m.x" :cy="pad.t + 34" :r="m.r" class="fill-none stroke-fez-300" stroke-width="1" />
-      <text :x="W - pad.r - 76 + m.x" :y="pad.t + 48" text-anchor="middle" class="fill-fez-400" :style="font">M{{ m.m }}</text>
+      <circle :cx="W - padR - 76 + m.x" :cy="pad.t + 34" :r="m.r" class="fill-none stroke-fez-300" stroke-width="1" />
+      <text :x="W - padR - 76 + m.x" :y="pad.t + 48" text-anchor="middle" class="fill-fez-400" :style="font">M{{ m.m }}</text>
     </g>
 
-    <text :x="pad.l" :y="H - 8" class="fill-fez-400" :style="font">{{ mode === "time" ? "Date (UTC)" : "Depth (km)" }}</text>
+    <text :x="pad.l" :y="H - 6" class="fill-fez-400" :style="font">{{ mode === "time" ? "Date (UTC)" : "Depth (km)" }}</text>
     <text
       :x="12"
-      :y="(pad.t + H - pad.b) / 2"
-      :transform="`rotate(-90 12 ${(pad.t + H - pad.b) / 2})`"
+      :y="(pad.t + H - padB) / 2"
+      :transform="`rotate(-90 12 ${(pad.t + H - padB) / 2})`"
       text-anchor="middle"
       class="fill-fez-400"
       :style="font"
@@ -75,8 +85,13 @@ const props = defineProps<{
 }>();
 
 const W = 640;
-const H = 320;
+const H = 330;
+const TILT = 32;
 const pad = { l: 56, r: 16, t: 44, b: 40 };
+// Tilted date labels need room to fan out below and beyond the last tick.
+const tilted = computed(() => props.mode === "time");
+const padR = computed(() => (tilted.value ? 72 : pad.r));
+const padB = computed(() => (tilted.value ? 64 : pad.b));
 const font = { fontSize: "10px" };
 const titleFont = { fontSize: "11px", fontWeight: 500 };
 // Subtitle: the time span (time sections) or the depth range covered (depth sections).
@@ -105,8 +120,8 @@ const ariaLabel = computed(() =>
 );
 
 const len = computed(() => Math.max(props.lengthKm, 1));
-const plotW = computed(() => W - pad.l - pad.r);
-const plotH = computed(() => H - pad.t - pad.b);
+const plotW = computed(() => W - pad.l - padR.value);
+const plotH = computed(() => H - pad.t - padB.value);
 
 const xDomain = computed(() => {
   if (props.mode === "time") {
@@ -135,13 +150,25 @@ const yTicks = computed(() => {
 
 const xTicks = computed(() => {
   const { min, max } = xDomain.value;
+  const mark = (ticks: { v: number; label: string }[]) =>
+    ticks.map((t, i) => ({ ...t, end: i === ticks.length - 1 }));
   if (props.mode === "depth") {
     const step = [10, 20, 50, 100, 200].find((s) => max / s <= 6) ?? 100;
     const out: { v: number; label: string }[] = [];
     for (let d = 0; d <= max; d += step) out.push({ v: d, label: String(d) });
-    return out;
+    return mark(out);
   }
   const spanDays = (max - min) / DAY_MS;
+  // Multi-decade spans need sparse, year-only labels: the 180-day step would
+  // otherwise draw ~75 overlapping date labels across a 37-year catalogue.
+  if (spanDays > 4 * 365.25) {
+    const yearStep = [1, 2, 5, 10, 20].find((s) => spanDays / (s * 365.25) <= 8) ?? 20;
+    const out: { v: number; label: string }[] = [];
+    for (let v = Date.UTC(new Date(min).getUTCFullYear() + 1, 0, 1); v <= max + 1; v = Date.UTC(new Date(v).getUTCFullYear() + yearStep, 0, 1)) {
+      out.push({ v, label: String(new Date(v).getUTCFullYear()) });
+    }
+    return mark(out);
+  }
   const step = DAY_STEPS.find((s) => spanDays / s <= 8) ?? 180;
   const out: { v: number; label: string }[] = [];
   const first = Math.ceil(min / DAY_MS) * DAY_MS;
@@ -150,7 +177,7 @@ const xTicks = computed(() => {
     const label = `${d.getUTCDate()} ${MONTHS[d.getUTCMonth()]}${step >= 60 ? ` ${d.getUTCFullYear()}` : ""}`;
     out.push({ v, label });
   }
-  return out;
+  return mark(out);
 });
 
 const magR = (m: number | null) => Math.max(1.4, Math.min(11, 1.5 * Math.pow(2, (m ?? 2) - 3)));

@@ -1,4 +1,6 @@
-import { readFileSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
+import { cp } from "node:fs/promises";
+import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 
 // Served from the root of fezfm.feztool.com. A sub-path build sets NUXT_APP_BASE_URL.
@@ -10,6 +12,13 @@ const siteUrl = (process.env.NUXT_PUBLIC_SITE_URL || "https://fezfm.feztool.com"
 // Files written by `fezfm export`. Pages read them while prerendering, so the
 // HTML carries real events instead of a loading state.
 const dataDir = fileURLToPath(new URL("./public/data", import.meta.url));
+
+// Generated directories with tens of thousands of files (archive cell chunks,
+// per-event beachballs). Nitro globs every public file while prerendering and
+// spreads the result into a single call, which overflows the stack at this
+// scale; they are excluded from the glob and copied into the output by the
+// close hook below.
+const bulkyDataDirs = ["data/archive/cells", "data/beachballs"];
 
 /** Month routes from the archive index, if the collector has exported one. */
 const archiveRoutes = () => {
@@ -153,12 +162,30 @@ export default defineNuxtConfig({
 
   nitro: {
     preset: "github-pages",
+    // Glob forms (leading **/) pass through Nitro's include-pattern conversion
+    // verbatim; path forms get rebased per asset dir and are dropped here.
+    ignore: bulkyDataDirs.map((d) => `**/${d}/**`),
     prerender: {
       crawlLinks: true,
       routes: ["/", "/map/", "/zones/", "/news/", "/stats/", "/archive/", "/downloads/", "/about/", "/sitemap.xml", ...archiveRoutes(), ...newsRoutes(), ...zoneRoutes()],
       // Data files are copied from public/ as-is; the crawler must not treat them as pages.
       // Month pages link to /archive/?month=…, which is the same page as /archive/.
       ignore: ["/data/", "/layers/", "/FEZfm/data/", "/FEZfm/layers/", "/archive/?"],
+    },
+  },
+
+  hooks: {
+    // Nitro copies public/ into the output except the dirs above; they are
+    // copied here once prerendering is done.
+    close: async (nuxt) => {
+      if (nuxt.options.dev) return;
+      const root = nuxt.options.rootDir;
+      for (const dir of bulkyDataDirs) {
+        const src = join(root, "public", dir);
+        const dst = join(root, ".output", "public", dir);
+        if (!existsSync(src)) continue;
+        await cp(src, dst, { recursive: true });
+      }
     },
   },
 

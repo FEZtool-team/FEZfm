@@ -47,6 +47,59 @@ def _items(events: list[dict], out_dir: Path) -> list[dict]:
     return [feed.item(e, wf) for e in events]
 
 
+# The archive map loads events by viewport: heatmap counts per zoom level below
+# 8, and chunk files of 32 cells (of 1.4 degrees) at level 8 above that.
+CELL_Z = 8
+CHUNK_CELLS = 32
+GRID_LEVELS = range(2, 8)
+
+
+def _cell_xy(lon: float, lat: float, z: int = CELL_Z) -> tuple[int, int]:
+    nx, ny = 2**z, 2 ** (z - 1)
+    x = min(nx - 1, max(0, int((lon + 180.0) / 360.0 * nx)))
+    y = min(ny - 1, max(0, int((90.0 - lat) / 180.0 * ny)))
+    return x, y
+
+
+def _chunk_of(x: int, y: int) -> int:
+    """Chunk file index for a cell: one latitude band of cells per 8 chunks."""
+    return y * (2**CELL_Z // CHUNK_CELLS) + x // CHUNK_CELLS
+
+
+def _grid_counts(events: list[dict], z: int) -> list[list[int]]:
+    """Row-major counts of events per cell, for the archive heatmap."""
+    nx, ny = 2**z, 2 ** (z - 1)
+    counts = [[0] * nx for _ in range(ny)]
+    for e in events:
+        x, y = _cell_xy(e["lon"], e["lat"], z)
+        counts[y][x] += 1
+    return counts
+
+
+def _light(e: dict, wf: set[str]) -> dict:
+    """Archive-map record: everything the map needs, without country or source URLs."""
+    it = feed.item(e, wf)
+    it.pop("country", None)
+    it["sources"] = [{"name": s["name"]} for s in it["sources"]]
+    return it
+
+
+def _write_cell_chunks(arc: Path, month: str, items: list[dict], wf: set[str]) -> None:
+    """The month's events grouped into chunk files of 32 level-8 cells."""
+    cells: dict[tuple[int, int], list[dict]] = {}
+    for e in items:
+        cells.setdefault(_cell_xy(e["lon"], e["lat"]), []).append(_light(e, wf))
+    chunks: dict[int, list] = {}
+    for (x, y), evs in cells.items():
+        chunks.setdefault(_chunk_of(x, y), []).append([x, y, evs])
+    cdir = arc / "cells"
+    cdir.mkdir(exist_ok=True)
+    for c, entries in chunks.items():
+        (cdir / f"{month}-{c}.json").write_text(
+            json.dumps({"month": month, "z": CELL_Z, "cells": entries}, separators=(",", ":")), encoding="utf-8"
+        )
+
+
 def _daily(con: duckdb.DuckDBPyConnection, now: datetime) -> list[dict]:
     rows = con.execute(
         """
@@ -62,7 +115,12 @@ def _daily(con: duckdb.DuckDBPyConnection, now: datetime) -> list[dict]:
 
 
 def _archive(con: duckdb.DuckDBPyConnection, out_dir: Path, now: datetime) -> list[dict]:
-    """One JSON and one CSV file per calendar month (UTC), plus an index, for the archive page."""
+    """One JSON and one CSV file per calendar month (UTC), plus an index, for the archive page.
+
+    Each month also gets a heatmap grid (event counts per cell at zooms 2-7)
+    and chunk files of light event records (32 cells of 1.4 degrees each), so
+    the archive map can load events by viewport instead of the whole month.
+    """
     arc = out_dir / "archive"
     arc.mkdir(exist_ok=True)
     months = con.execute(
@@ -73,6 +131,9 @@ def _archive(con: duckdb.DuckDBPyConnection, out_dir: Path, now: datetime) -> li
         """
     ).fetchall()
     index = []
+    wf = _waveform_ids(out_dir)
+    written_cells: set[str] = set()
+    written_grids: set[str] = set()
     for month, n, zone, sig in months:
         start = datetime.strptime(month, "%Y-%m")
         end = (start + timedelta(days=32)).replace(day=1)
@@ -80,12 +141,28 @@ def _archive(con: duckdb.DuckDBPyConnection, out_dir: Path, now: datetime) -> li
             f"SELECT {', '.join(EVENT_COLUMNS)} FROM events WHERE time_utc >= ? AND time_utc < ? ORDER BY time_utc DESC",
             [start, end],
         ).fetchall()
-        events = _items([_with_country(dict(zip(EVENT_COLUMNS, r))) for r in rows], out_dir)
+        items = [_with_country(dict(zip(EVENT_COLUMNS, r))) for r in rows]
+        events = _items(items, out_dir)
         (arc / f"{month}.json").write_text(json.dumps({"month": month, "events": events}, separators=(",", ":")), encoding="utf-8")
         query = f"""{CSV_SELECT} WHERE time_utc >= TIMESTAMP '{start.isoformat(sep=' ')}'
                     AND time_utc < TIMESTAMP '{end.isoformat(sep=' ')}' ORDER BY time_utc DESC"""
         con.execute(f"COPY ({query}) TO '{arc / f'{month}.csv'}' (HEADER, DELIMITER ',')")
+        grid = {str(z): _grid_counts(items, z) for z in GRID_LEVELS}
+        (arc / f"{month}.grid.json").write_text(
+            json.dumps({"month": month, "levels": grid}, separators=(",", ":")), encoding="utf-8"
+        )
+        _write_cell_chunks(arc, month, items, wf)
+        written_cells |= {p.name for p in (arc / "cells").glob(f"{month}-*.json")}
+        written_grids.add(f"{month}.grid.json")
         index.append({"month": month, "events": n, "zone": zone, "significant": sig})
+    # Both directories are regenerated on every run, so drop files of months
+    # that no longer exist.
+    for old in (arc / "cells").glob("*.json"):
+        if old.name not in written_cells:
+            old.unlink()
+    for old in arc.glob("*.grid.json"):
+        if old.name not in written_grids:
+            old.unlink()
     (arc / "index.json").write_text(json.dumps({"generated_at": feed.z(now), "months": index}, separators=(",", ":")), encoding="utf-8")
     return index
 

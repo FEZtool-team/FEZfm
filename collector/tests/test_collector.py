@@ -231,6 +231,43 @@ def test_rebuild_and_export(con, reports, tmp_path, monkeypatch):
     assert (out / "zones" / "AVAJ.csv").read_text().splitlines()[0] == "time_utc,lat,lon,depth_km,mag,along_km"
 
 
+def test_archive_grid_and_cell_chunks(con, reports, tmp_path, monkeypatch):
+    # The archive map loads a month by viewport: heatmap counts per level and
+    # chunk files of light event records. Every event must appear exactly once,
+    # under the chunk of the cell its coordinates fall in.
+    db.upsert_reports(con, reports, datetime(2026, 10, 17, 19))
+    assert pipeline.rebuild_events(con, None) == 21
+    monkeypatch.setattr(export, "utcnow", lambda: datetime(2026, 10, 17, 19))
+    out = tmp_path / "data"
+    export.export(con, out, "https://example.org/")
+    arc = out / "archive"
+    grid = json.loads((arc / "2026-10.grid.json").read_text())
+    assert set(grid["levels"]) == {str(z) for z in range(2, 8)}
+    for z, rows in grid["levels"].items():
+        nz = int(z)
+        assert len(rows) == 2 ** (nz - 1)
+        assert all(len(row) == 2**nz for row in rows)
+        assert sum(sum(row) for row in rows) == 21  # every event in every level
+    chunk_files = sorted((arc / "cells").glob("2026-10-*.json"))
+    assert chunk_files
+    ids: set[str] = set()
+    for f in chunk_files:
+        d = json.loads(f.read_text())
+        assert d["month"] == "2026-10" and d["z"] == 8
+        assert d["cells"]  # files are only written for non-empty cells
+        for x, y, evs in d["cells"]:
+            assert f.name == f"2026-10-{export._chunk_of(x, y)}.json"
+            for e in evs:
+                assert e["id"] not in ids
+                ids.add(e["id"])
+                assert export._cell_xy(e["lon"], e["lat"]) == (x, y)
+                assert "country" not in e
+                assert all(set(s) == {"name"} for s in e["sources"])
+                assert "url" not in e["sources"][0]
+                assert e["headline"] and e["t"] and e["mag"] is not None
+    assert ids == {e["id"] for e in json.loads((arc / "2026-10.json").read_text())["events"]}
+
+
 def test_headline_zone_label():
     assert feed.zone_label("NE-LUT") == "NE Lut"
     assert feed.zone_label("VAN-TABRIZ") == "Van-Tabriz"
