@@ -4,12 +4,6 @@
     <div ref="el" class="fezfm-map h-full w-full" role="region" aria-label="Fault map" />
 
     <QuakeLegend v-model:layers="layers" :scale="zoomScale(zoom)" class="absolute bottom-3 left-3 z-[1000]" />
-
-    <div v-if="heatOn" class="pointer-events-none absolute bottom-3 left-1/2 z-[1000] -translate-x-1/2">
-      <p class="whitespace-nowrap rounded-md border border-glass bg-fez-900/85 px-3 py-1.5 text-[11px] text-fez-300 backdrop-blur">
-        Each number is the event count in that area · zoom in to see individual events
-      </p>
-    </div>
   </div>
 </template>
 
@@ -18,11 +12,10 @@ import type * as Leaflet from "leaflet";
 import type { Quake } from "~/composables/useQuakes";
 import type { MapLayers } from "~/composables/useTokens";
 
-const props = withDefaults(defineProps<{ events: Quake[]; selected?: string | null; heat?: { levels: Record<string, number[][]> } | null }>(), {
+const props = withDefaults(defineProps<{ events: Quake[]; selected?: string | null }>(), {
   selected: null,
-  heat: null,
 });
-const emit = defineEmits<{ select: [id: string]; view: [v: { zoom: number; bounds: Leaflet.LatLngBounds }] }>();
+const emit = defineEmits<{ select: [id: string] }>();
 
 // One world view, centred on the prime meridian and a little north.
 const VIEW = { center: [20, 10] as [number, number], zoom: 2 };
@@ -212,135 +205,6 @@ const resize = () => {
   }
 };
 
-// The archive heatmap: counts per cell at a level close to the zoom. Drawn on
-// a canvas in the heat pane so thousands of cells cost one repaint. Cells big
-// enough on screen also show their count as a number; zooming in past the
-// heatmap loads the individual events instead.
-let heatLayer: (Leaflet.Layer & { redraw?: () => void }) | undefined;
-const HEAT_MAX_ZOOM = 7.5;
-const heatLevel = (z: number) => Math.min(7, Math.max(2, Math.round(z)));
-const heatOn = computed(() => !!props.heat && zoom.value < HEAT_MAX_ZOOM);
-
-const drawHeatCanvas = (canvas: HTMLCanvasElement, map: Leaflet.Map) => {
-  const heat = props.heat;
-  if (!heat) return;
-  const level = heat.levels[String(heatLevel(map.getZoom()))];
-  if (!level || !level.length) return;
-  const size = map.getSize();
-  const dpr = window.devicePixelRatio || 1;
-  canvas.width = Math.round(size.x * dpr);
-  canvas.height = Math.round(size.y * dpr);
-  canvas.style.width = `${size.x}px`;
-  canvas.style.height = `${size.y}px`;
-  const ctx = canvas.getContext("2d");
-  if (!ctx) return;
-  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-  ctx.clearRect(0, 0, size.x, size.y);
-  const ny = level.length;
-  const nx = level[0]?.length ?? 0;
-  if (!nx) return;
-  let max = 0;
-  for (const row of level) for (const n of row) if (n > max) max = n;
-  if (!max) return;
-  const [r, g, b] = token("fm-500").match(/\d+/g)!.map(Number);
-  const ring = token("fm-400", 0.9);
-  const textFill = token("fez-50");
-  // Count bubbles: one circle per non-empty cell, area growing with the count,
-  // the number inside when it fits. Small counts are plain dots.
-  const radius = (n: number) => Math.min(30, 4 + 3.6 * Math.sqrt(n));
-  const cells: { x: number; y: number; n: number }[] = [];
-  for (let y = 0; y < ny; y++) {
-    const row = level[y];
-    for (let x = 0; x < nx; x++) if (row[x]) cells.push({ x, y, n: row[x] });
-  }
-  // Largest first, and skip any cell whose bubble would sit under an already
-  // drawn one, so neighbouring counts never stack into an unreadable blob.
-  cells.sort((a, b) => b.n - a.n);
-  const placed: { x: number; y: number; rr: number }[] = [];
-  const bucket = 64;
-  const grid = new Map<number, number[]>();
-  const collide = (px: number, py: number, rr: number) => {
-    const bx = Math.floor(px / bucket);
-    const by = Math.floor(py / bucket);
-    for (let gy = by - 1; gy <= by + 1; gy++) {
-      for (let gx = bx - 1; gx <= bx + 1; gx++) {
-        for (const i of grid.get(gy * 1000 + gx) ?? []) {
-          const o = placed[i];
-          const dx = o.x - px;
-          const dy = o.y - py;
-          if (dx * dx + dy * dy < (o.rr + rr) * (o.rr + rr)) return true;
-        }
-      }
-    }
-    return false;
-  };
-  const logMax = Math.log1p(max);
-  for (const c of cells) {
-    const lat = 90 - ((c.y + 0.5) / ny) * 180;
-    const lng = -180 + ((c.x + 0.5) / nx) * 360;
-    const rr = radius(c.n);
-    const alpha = 0.3 + 0.42 * (Math.log1p(c.n) / logMax);
-    for (const off of COPIES) {
-      const p = map.latLngToContainerPoint([lat, lng + off]);
-      if (p.x < -40 || p.x > size.x + 40 || p.y < -40 || p.y > size.y + 40) continue;
-      if (collide(p.x, p.y, rr + 2)) continue;
-      ctx.beginPath();
-      ctx.arc(p.x, p.y, rr, 0, Math.PI * 2);
-      ctx.fillStyle = `rgba(${r}, ${g}, ${b}, ${alpha})`;
-      ctx.fill();
-      ctx.lineWidth = 1;
-      ctx.strokeStyle = ring;
-      ctx.stroke();
-      placed.push({ x: p.x, y: p.y, rr });
-      const bx = Math.floor(p.x / bucket);
-      const by = Math.floor(p.y / bucket);
-      const key = by * 1000 + bx;
-      grid.set(key, [...(grid.get(key) ?? []), placed.length - 1]);
-      if (rr >= 12) {
-        ctx.font = `500 ${Math.min(15, Math.max(9, Math.round(rr * 0.72)))}px Poppins, sans-serif`;
-        ctx.textAlign = "center";
-        ctx.textBaseline = "middle";
-        ctx.fillStyle = textFill;
-        ctx.fillText(c.n.toLocaleString("en-GB"), p.x, p.y + 0.5);
-      }
-    }
-  }
-};
-
-const makeHeatLayer = () => {
-  if (!L) return undefined;
-  const Layer = L.Layer.extend({
-    initialize(fn: () => void) {
-      (this as any)._drawHeat = fn;
-    },
-    onAdd(map: Leaflet.Map) {
-      (this as any)._map = map;
-      const c = L!.DomUtil.create("canvas", "fezfm-heat") as HTMLCanvasElement;
-      c.style.position = "absolute";
-      c.style.left = "0";
-      c.style.top = "0";
-      c.style.pointerEvents = "none";
-      (this as any)._canvas = c;
-      map.getPane("heat")!.appendChild(c);
-      map.on("moveend zoomend resize", (this as any)._redraw, this);
-      (this as any)._redraw();
-    },
-    onRemove(map: Leaflet.Map) {
-      map.off("moveend zoomend resize", (this as any)._redraw, this);
-      (this as any)._canvas.remove();
-    },
-    _redraw() {
-      (this as any)._drawHeat((this as any)._canvas, (this as any)._map);
-    },
-    redraw() {
-      (this as any)._redraw();
-    },
-  });
-  return new (Layer as any)(drawHeatCanvas) as Leaflet.Layer & {
-    redraw: () => void;
-  };
-};
-
 /** Longitude of the copy of `lon` nearest the map centre. */
 const nearLon = (lon: number) => {
   const c = map!.getCenter().lng;
@@ -378,10 +242,6 @@ const onZoom = () => {
   resize();
 };
 
-const emitView = () => {
-  if (map) emit("view", { zoom: map.getZoom(), bounds: map.getBounds() });
-};
-
 onMounted(async () => {
   L = (await import("leaflet")).default;
   map = L.map(el.value!, {
@@ -404,7 +264,7 @@ onMounted(async () => {
   );
 
   // One canvas per pane keeps the drawing order fixed whatever loads first.
-  for (const [name, z] of [["land", 250], ["heat", 405], ["faults", 410], ["plates", 420], ["zones", 430], ["quakes", 450]] as const) {
+  for (const [name, z] of [["land", 250], ["faults", 410], ["plates", 420], ["zones", 430], ["quakes", 450]] as const) {
     map.createPane(name).style.zIndex = String(z);
   }
   quakeRenderer = L.canvas({ pane: "quakes", tolerance: 6 });
@@ -420,9 +280,6 @@ onMounted(async () => {
   onZoom();
   drawQuakes();
   drawPoles();
-  // The archive page fetches event cells for the current view.
-  map.on("moveend", emitView);
-  emitView();
 
   const [landData, gemData, plateData, zoneData] = await Promise.all(
     ["layers/countries.geojson", "layers/gem_active_faults.geojson", "layers/plate_boundaries.geojson", "data/fault_zones.geojson"].map((f) =>
@@ -449,21 +306,6 @@ onUnmounted(() => {
 
 watch(() => props.events, drawQuakes);
 watch(layers, applyLayers, { deep: true });
-
-// Below zoom 8 the archive page shows the density heatmap instead of markers.
-watch([() => props.heat, zoom], () => {
-  if (!map || !L) return;
-  const on = !!props.heat && zoom.value < HEAT_MAX_ZOOM;
-  if (on && !heatLayer) {
-    heatLayer = makeHeatLayer();
-    heatLayer?.addTo(map);
-  } else if (!on && heatLayer) {
-    heatLayer.remove();
-    heatLayer = undefined;
-  } else if (heatLayer) {
-    heatLayer.redraw?.();
-  }
-});
 
 watch(
   () => props.selected,

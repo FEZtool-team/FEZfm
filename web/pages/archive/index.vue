@@ -34,29 +34,17 @@
       <template v-if="error">The archive could not be loaded ({{ error }}).</template>
       <template v-else-if="!months.length">No archived months yet.</template>
       <template v-else-if="loading || !month">Loading {{ monthLabel(month || months[0].month) }}…</template>
-      <template v-else-if="fullMode">{{ shownEvents.length }} of {{ events.length }} events in {{ monthLabel(month) }} match these filters.</template>
-      <template v-else>
-        {{ fmt(monthInfo?.events ?? 0) }} events in {{ monthLabel(month) }}; each number is the count in that
-        area<template v-if="lightEvents.length">, {{ lightEvents.length }} loaded in view</template>. Zoom in to load
-        individual events.
-      </template>
+      <template v-else>{{ shownEvents.length }} of {{ events.length }} events in {{ monthLabel(month) }} match these filters.</template>
     </p>
 
     <ClientOnly>
-      <QuakeMap
-        class="mt-4 h-[420px] lg:h-[520px]"
-        :events="mapEvents"
-        :heat="fullMode ? null : grid"
-        :selected="selected"
-        @select="select"
-        @view="onView"
-      />
+      <QuakeMap class="mt-4 h-[420px] lg:h-[520px]" :events="shownEvents" :selected="selected" @select="select" />
       <template #fallback>
         <div class="mt-4 h-[420px] rounded-lg border border-glass bg-fez-950 lg:h-[520px]" />
       </template>
     </ClientOnly>
 
-    <section v-if="fullMode" class="mt-6" aria-labelledby="archive-list">
+    <section class="mt-6" aria-labelledby="archive-list">
       <h2 id="archive-list" class="text-lg font-semibold text-fez-100">Events</h2>
       <div class="mt-3 overflow-x-auto rounded-lg border border-glass">
         <table class="w-full text-left text-sm">
@@ -104,15 +92,6 @@
       </div>
     </section>
 
-    <section v-else-if="month" class="mt-6 rounded-lg border border-glass p-5 text-center">
-      <p class="paragraph mx-auto max-w-xl text-sm">
-        The map opens with per-area event counts so opening a month stays fast, and loads the events you zoom in on.
-        To search, filter and list all {{ fmt(monthInfo?.events ?? 0) }} events of {{ monthLabel(month) }}, load the full
-        list.
-      </p>
-      <BaseButton class="mt-3" @click="enterFull">List all {{ fmt(monthInfo?.events ?? 0) }} events</BaseButton>
-    </section>
-
     <section class="mt-10" aria-labelledby="archive-months">
       <h2 id="archive-months" class="text-lg font-semibold text-fez-100">Monthly summaries</h2>
       <p class="paragraph mt-1 text-sm">The largest events, significant events and events in the monitored fault zones for each month.</p>
@@ -136,37 +115,24 @@
 
 <script setup lang="ts">
 import type { Quake } from "~/composables/useQuakes";
-import { CELL_Z, chunkOf, toQuake } from "~/composables/useArchive";
-import type { CellChunk, GridData, LightQuake } from "~/composables/useArchive";
 import { organization, ORGANIZATION_ID } from "~/data/schema";
 
 const STEP = 100;
 const base = useRuntimeConfig().app.baseURL;
 const route = useRoute();
-const { matches, isFiltered } = useQuakes();
+const { matches } = useQuakes();
 
 // The month list is prerendered, so the month links are in the HTML.
 const { data: index } = await useArchiveIndex();
 const months = computed(() => index.value?.months ?? []);
 const month = ref("");
-// Overview mode: a density grid plus events loaded cell by cell as the map is
-// zoomed and panned. Full mode: the whole month, as before, for filters and
-// the event table.
-const fullMode = ref(false);
 const events = ref<Quake[]>([]);
-const grid = ref<GridData | null>(null);
-const viewZoom = ref(0);
-const loaded = ref(new Map<string, { e: LightQuake; cell: number }>());
-const fetchedChunks = ref(new Set<number>());
 const loading = ref(false);
 const error = ref<string | null>(null);
 const selected = ref<string | null>(null);
 const limit = ref(STEP);
 
-const monthInfo = computed(() => months.value.find((m) => m.month === month.value));
-const lightEvents = computed(() => [...loaded.value.values()].map(({ e }) => toQuake(e)));
 const shownEvents = computed(() => events.value.filter(matches));
-const mapEvents = computed(() => (fullMode.value ? shownEvents.value : viewZoom.value >= CELL_Z ? lightEvents.value : []));
 const rows = computed(() => shownEvents.value.slice(0, limit.value));
 watch(shownEvents, () => (limit.value = STEP));
 
@@ -180,86 +146,16 @@ watch(month, async (m) => {
   if (!m) return;
   loading.value = true;
   selected.value = null;
-  fullMode.value = false;
-  events.value = [];
-  grid.value = null;
-  viewZoom.value = 0;
-  loaded.value = new Map();
-  fetchedChunks.value = new Set();
   try {
-    grid.value = await getJson(`${m}.grid.json`);
+    events.value = (await getJson(`${m}.json`)).events;
     error.value = null;
   } catch (e) {
-    grid.value = null;
+    events.value = [];
     error.value = e instanceof Error ? e.message : String(e);
   } finally {
     loading.value = false;
   }
 });
-
-// Filters need the whole month to be exact; loading it once they are used
-// keeps every existing filter behaviour identical.
-watch(
-  () => isFiltered(false),
-  (on) => {
-    if (on) void enterFull();
-  }
-);
-
-const enterFull = async () => {
-  if (!month.value || fullMode.value) return;
-  loading.value = true;
-  error.value = null;
-  try {
-    events.value = (await getJson(`${month.value}.json`)).events;
-    fullMode.value = true;
-  } catch (e) {
-    error.value = e instanceof Error ? e.message : String(e);
-  } finally {
-    loading.value = false;
-  }
-};
-
-const fetchChunk = async (m: string, c: number) => {
-  try {
-    const r = await fetch(`${base}data/archive/cells/${m}-${c}.json?t=${Math.floor(Date.now() / 60e3)}`);
-    if (!r.ok) return; // no file for this chunk: its cells are empty
-    const d: CellChunk = await r.json();
-    if (m !== month.value) return;
-    for (const [x, y, evs] of d.cells) {
-      const cell = y * 2 ** CELL_Z + x;
-      for (const e of evs) loaded.value.set(e.id, { e, cell });
-    }
-  } catch {
-    fetchedChunks.value.delete(c); // retry on the next move
-  }
-};
-
-/** At zoom 8+ load the chunk files whose cells intersect the view. */
-const onView = ({ zoom, bounds }: { zoom: number; bounds: { getWest: () => number; getEast: () => number; getNorth: () => number; getSouth: () => number } }) => {
-  viewZoom.value = zoom;
-  if (fullMode.value || zoom < CELL_Z || !month.value) return;
-  const nx = 2 ** CELL_Z;
-  const ny = 2 ** (CELL_Z - 1);
-  const wrap = (lon: number) => ((lon % 360) + 360) % 360;
-  const x0 = Math.min(nx - 1, Math.max(0, Math.floor((wrap(bounds.getWest()) / 360) * nx)));
-  const x1 = Math.min(nx - 1, Math.max(0, Math.floor((wrap(bounds.getEast()) / 360) * nx)));
-  const y0 = Math.min(ny - 1, Math.max(0, Math.floor(((90 - bounds.getNorth()) / 180) * ny)));
-  const y1 = Math.min(ny - 1, Math.max(0, Math.floor(((90 - bounds.getSouth()) / 180) * ny)));
-  // Only keep events the view can show; the chunk files stay cached, so
-  // panning back is instant.
-  const visible = new Set<number>();
-  for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) visible.add(y * nx + x);
-  for (const [id, rec] of loaded.value) if (!visible.has(rec.cell)) loaded.value.delete(id);
-  for (let y = y0; y <= y1; y++) {
-    for (let c = chunkOf(x0, y); c <= chunkOf(x1, y); c++) {
-      if (!fetchedChunks.value.has(c)) {
-        fetchedChunks.value.add(c);
-        void fetchChunk(month.value, c);
-      }
-    }
-  }
-};
 
 onMounted(() => {
   if (!index.value) {
@@ -273,14 +169,12 @@ onMounted(() => {
 
 const select = (id: string, fromList = false) => {
   selected.value = id;
-  if (fromList || !fullMode.value) return;
+  if (fromList) return;
   // A quake picked on the map may be past the end of the list.
   const i = shownEvents.value.findIndex((q) => q.id === id);
   if (i >= limit.value) limit.value = Math.ceil((i + 1) / STEP) * STEP;
   nextTick(() => document.querySelector('tr[aria-current="true"]')?.scrollIntoView({ block: "nearest", behavior: "smooth" }));
 };
-
-const fmt = (n: number) => n.toLocaleString("en-GB");
 
 const site = useRuntimeConfig().public.siteUrl;
 usePageSeo({
