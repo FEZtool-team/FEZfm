@@ -4,6 +4,12 @@
     <div ref="el" class="fezfm-map h-full w-full" role="region" aria-label="Fault map" />
 
     <QuakeLegend v-model:layers="layers" :scale="zoomScale(zoom)" class="absolute bottom-3 left-3 z-[1000]" />
+
+    <div v-if="heatOn" class="pointer-events-none absolute bottom-3 left-1/2 z-[1000] -translate-x-1/2">
+      <p class="whitespace-nowrap rounded-md border border-glass bg-fez-900/85 px-3 py-1.5 text-[11px] text-fez-300 backdrop-blur">
+        Each number is the event count in that area · zoom in to see individual events
+      </p>
+    </div>
   </div>
 </template>
 
@@ -213,6 +219,7 @@ const resize = () => {
 let heatLayer: (Leaflet.Layer & { redraw?: () => void }) | undefined;
 const HEAT_MAX_ZOOM = 7.5;
 const heatLevel = (z: number) => Math.min(7, Math.max(2, Math.round(z)));
+const heatOn = computed(() => !!props.heat && zoom.value < HEAT_MAX_ZOOM);
 
 const drawHeatCanvas = (canvas: HTMLCanvasElement, map: Leaflet.Map) => {
   const heat = props.heat;
@@ -236,42 +243,65 @@ const drawHeatCanvas = (canvas: HTMLCanvasElement, map: Leaflet.Map) => {
   for (const row of level) for (const n of row) if (n > max) max = n;
   if (!max) return;
   const [r, g, b] = token("fm-500").match(/\d+/g)!.map(Number);
-  const logMax = Math.log1p(max);
-  const alpha = (n: number) => 0.14 + 0.5 * (Math.log1p(n) / logMax);
+  const ring = token("fm-400", 0.9);
   const textFill = token("fez-50");
-  const textHalo = token("fez-950", 0.8);
-  const pad = 0.25;
+  // Count bubbles: one circle per non-empty cell, area growing with the count,
+  // the number inside when it fits. Small counts are plain dots.
+  const radius = (n: number) => Math.min(30, 4 + 3.6 * Math.sqrt(n));
+  const cells: { x: number; y: number; n: number }[] = [];
   for (let y = 0; y < ny; y++) {
     const row = level[y];
-    const north = 90 - (y / ny) * 180;
-    const south = 90 - ((y + 1) / ny) * 180;
-    for (let x = 0; x < nx; x++) {
-      const n = row[x];
-      if (!n) continue;
-      const west = (x / nx) * 360 - 180;
-      const east = ((x + 1) / nx) * 360 - 180;
-      for (const off of COPIES) {
-        const p1 = map.latLngToContainerPoint([north, west + off]);
-        const p2 = map.latLngToContainerPoint([south, east + off]);
-        if (p2.x < 0 || p1.x > size.x || p2.y < 0 || p1.y > size.y) continue;
-        ctx.fillStyle = `rgba(${r}, ${g}, ${b}, ${alpha(n)})`;
-        ctx.fillRect(p1.x + pad, p1.y + pad, p2.x - p1.x - 2 * pad, p2.y - p1.y - 2 * pad);
-        const w = p2.x - p1.x - 2 * pad;
-        const h = p2.y - p1.y - 2 * pad;
-        if (w >= 44 && h >= 14) {
-          ctx.font = `500 ${Math.min(26, Math.max(10, Math.floor(w * 0.28)))}px Poppins, sans-serif`;
-          ctx.textAlign = "center";
-          ctx.textBaseline = "middle";
-          ctx.lineJoin = "round";
-          ctx.lineWidth = 3;
-          ctx.strokeStyle = textHalo;
-          const label = n.toLocaleString("en-GB");
-          const cx = p1.x + pad + w / 2;
-          const cy = p1.y + pad + h / 2;
-          ctx.strokeText(label, cx, cy);
-          ctx.fillStyle = textFill;
-          ctx.fillText(label, cx, cy);
+    for (let x = 0; x < nx; x++) if (row[x]) cells.push({ x, y, n: row[x] });
+  }
+  // Largest first, and skip any cell whose bubble would sit under an already
+  // drawn one, so neighbouring counts never stack into an unreadable blob.
+  cells.sort((a, b) => b.n - a.n);
+  const placed: { x: number; y: number; rr: number }[] = [];
+  const bucket = 64;
+  const grid = new Map<number, number[]>();
+  const collide = (px: number, py: number, rr: number) => {
+    const bx = Math.floor(px / bucket);
+    const by = Math.floor(py / bucket);
+    for (let gy = by - 1; gy <= by + 1; gy++) {
+      for (let gx = bx - 1; gx <= bx + 1; gx++) {
+        for (const i of grid.get(gy * 1000 + gx) ?? []) {
+          const o = placed[i];
+          const dx = o.x - px;
+          const dy = o.y - py;
+          if (dx * dx + dy * dy < (o.rr + rr) * (o.rr + rr)) return true;
         }
+      }
+    }
+    return false;
+  };
+  const logMax = Math.log1p(max);
+  for (const c of cells) {
+    const lat = 90 - ((c.y + 0.5) / ny) * 180;
+    const lng = -180 + ((c.x + 0.5) / nx) * 360;
+    const rr = radius(c.n);
+    const alpha = 0.3 + 0.42 * (Math.log1p(c.n) / logMax);
+    for (const off of COPIES) {
+      const p = map.latLngToContainerPoint([lat, lng + off]);
+      if (p.x < -40 || p.x > size.x + 40 || p.y < -40 || p.y > size.y + 40) continue;
+      if (collide(p.x, p.y, rr + 2)) continue;
+      ctx.beginPath();
+      ctx.arc(p.x, p.y, rr, 0, Math.PI * 2);
+      ctx.fillStyle = `rgba(${r}, ${g}, ${b}, ${alpha})`;
+      ctx.fill();
+      ctx.lineWidth = 1;
+      ctx.strokeStyle = ring;
+      ctx.stroke();
+      placed.push({ x: p.x, y: p.y, rr });
+      const bx = Math.floor(p.x / bucket);
+      const by = Math.floor(p.y / bucket);
+      const key = by * 1000 + bx;
+      grid.set(key, [...(grid.get(key) ?? []), placed.length - 1]);
+      if (rr >= 12) {
+        ctx.font = `500 ${Math.min(15, Math.max(9, Math.round(rr * 0.72)))}px Poppins, sans-serif`;
+        ctx.textAlign = "center";
+        ctx.textBaseline = "middle";
+        ctx.fillStyle = textFill;
+        ctx.fillText(c.n.toLocaleString("en-GB"), p.x, p.y + 0.5);
       }
     }
   }

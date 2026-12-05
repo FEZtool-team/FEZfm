@@ -37,7 +37,7 @@
       <template v-else-if="fullMode">{{ shownEvents.length }} of {{ events.length }} events in {{ monthLabel(month) }} match these filters.</template>
       <template v-else>
         {{ fmt(monthInfo?.events ?? 0) }} events in {{ monthLabel(month) }}; each number is the count in that
-        cell<template v-if="lightEvents.length">, {{ lightEvents.length }} loaded in view</template>. Zoom in to load
+        area<template v-if="lightEvents.length">, {{ lightEvents.length }} loaded in view</template>. Zoom in to load
         individual events.
       </template>
     </p>
@@ -106,7 +106,7 @@
 
     <section v-else-if="month" class="mt-6 rounded-lg border border-glass p-5 text-center">
       <p class="paragraph mx-auto max-w-xl text-sm">
-        The map opens with per-cell event counts so opening a month stays fast, and loads the events you zoom in on.
+        The map opens with per-area event counts so opening a month stays fast, and loads the events you zoom in on.
         To search, filter and list all {{ fmt(monthInfo?.events ?? 0) }} events of {{ monthLabel(month) }}, load the full
         list.
       </p>
