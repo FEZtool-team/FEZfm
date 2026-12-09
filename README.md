@@ -1,5 +1,6 @@
 [![DOI](https://zenodo.org/badge/DOI/10.5281/zenodo.24992042.svg)](https://doi.org/10.5281/zenodo.24992042)
-
+[![Architecture diagram](https://gitdiagram.com/diagram-badge.svg)](https://gitdiagram.com/feztool-team/fezfm?utm_source=readme&utm_medium=badge)
+[![Architecture diagram of feztool-team/fezfm](https://gitdiagram.com/feztool-team/fezfm/diagram.png)](https://gitdiagram.com/feztool-team/fezfm?utm_source=readme&utm_medium=picture)
 
 # FEZfm
 
