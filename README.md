@@ -6,7 +6,7 @@
 
 Fault and geohazard monitoring, part of [FEZtool](https://feztool.com/). Live at **[fezfm.feztool.com](https://fezfm.feztool.com/)**; overview at [feztool.com/fezfm](https://feztool.com/fezfm/).
 
-FEZfm v1 is an earthquake and fault-zone monitor. Every 30 minutes it collects reports from USGS, EMSC and the ISC Bulletin, merges them, stores them in DuckDB, and publishes a feed, a map of focal-mechanism beach balls, monthly news reports, statistical seismology (Gutenberg-Richter and Omori fits, ETAS aftershock forecasts, depth cross-sections along the fault zones) and downloadable data to GitHub Pages. It needs no server.
+FEZfm v1 is an earthquake and fault-zone monitor. Every 2 hours it collects reports from USGS, EMSC and the ISC Bulletin, merges them, stores them in DuckDB, and publishes a feed, a map of focal-mechanism beach balls, monthly news reports, statistical seismology (Gutenberg-Richter and Omori fits, ETAS aftershock forecasts, depth cross-sections along the fault zones) and downloadable data to GitHub Pages. It needs no server.
 
 | Source | Coverage | How |
 |---|---|---|
@@ -24,7 +24,7 @@ The stored catalogue reaches back to 1990. Live collection keeps the M2.5 worldw
 ## How it works
 
 ```
-Monitor workflow, GitHub Actions (every 30 min)
+Monitor (every 2 hours)
   ├─ download fezfm.duckdb from the "data-latest" release
   ├─ fezfm collect     fetch the last 2 days from USGS, EMSC and ISC (one failing source never stops the others)
   │                    fetch moment tensors: USGS product pages (hours) and GCMT (weeks to months)
@@ -51,19 +51,19 @@ The core-zone traces in `collector/fezfm/data/fault_zones.geojson` are approxima
 
 ## Monitoring windows
 
-Each run re-reads a window behind the newest report, so late and revised reports are picked up. The window is not a fixed constant: a source resumes from **its own last successful run** (`source_runs.last_ok`), which means a delayed or skipped run heals on the next one. `FEZFM_MAX_GAP_DAYS` caps that catch-up; a longer outage needs the Backfill workflow.
+Each run re-reads a window behind the newest report, so late and revised reports are picked up. The window is not a fixed constant: a source resumes from **its own last successful run** (`source_runs.last_ok`), which means a delayed or skipped run heals on the next one. `FEZFM_MAX_GAP_DAYS` caps that catch-up; a longer outage needs a backfill run.
 
 | Variable | Default | What it does |
 |---|---|---|
 | `FEZFM_LOOKBACK_HOURS` | 48 | Minimum window re-read from each source |
 | `FEZFM_OVERLAP_HOURS` | 6 | Extra overlap before the last success, for revised reports |
-| `FEZFM_MAX_GAP_DAYS` | 30 | Cap on automatic catch-up; older gaps need Backfill |
+| `FEZFM_MAX_GAP_DAYS` | 30 | Cap on automatic catch-up; older gaps need a backfill run |
 | `FEZFM_ISC_LOOKBACK_DAYS` | 30 | ISC's wider window (its entries arrive over weeks) |
 | `FEZFM_REBUILD_DAYS` | 30 | Events rebuilt each run; extended to cover the fetch |
 | `FEZFM_CMT_LOOKBACK_DAYS` | 60 | Moment-tensor fetch window |
 | `FEZFM_CMT_ATTACH_DAYS` | 120 | Late solutions re-attached to already built events |
 
-The defaults reproduce the behaviour before the parameters existed. In the Monitor workflow they are mapped from repository variables of the same name (**Settings → Secrets and variables → Actions → Variables**), so no code change is needed to tune them. For a one-off local run, export the variable first:
+The defaults reproduce the behaviour before the parameters existed. For a one-off local run, export the variable first:
 
 ```bash
 FEZFM_MAX_GAP_DAYS=90 uv run fezfm collect
@@ -72,11 +72,9 @@ FEZFM_MAX_GAP_DAYS=90 uv run fezfm collect
 What the parameters do by scenario:
 
 - Normal run: the 2-day lookback applies, unchanged.
-- GitHub skips or delays runs for hours: the next run starts at the last success minus the overlap.
+- A run is skipped or delayed for hours: the next run starts at the last success minus the overlap.
 - One source fails for days: only that source's window widens; the others stay at 2 days.
-- The pause is longer than `FEZFM_MAX_GAP_DAYS`: the run logs a warning, covers the cap, and the Backfill workflow fills the rest.
-
-**Manual catch-up.** Actions → **Monitor** → *Run workflow* → `days` = length of the gap (for example `60`). A non-empty value replaces the normal resume with `fezfm backfill --days N` over 7-day windows, then the site is published as usual. Leave it empty for an ordinary run. This is the way to force a window: `FEZFM_MAX_GAP_DAYS` only caps the automatic resume, so it cannot make a run re-read a period whose sources succeeded recently.
+- The pause is longer than `FEZFM_MAX_GAP_DAYS`: the run logs a warning, covers the cap, and a backfill fills the rest.
 
 ## Fault-zone profiles
 
@@ -156,7 +154,7 @@ cd collector
 uv run pytest -q
 uv run fezfm backfill --days 7                  # creates fezfm.duckdb
 uv run fezfm backfill --start 1990-01-01 --minmag 4.5   # historical seed to 1990
-uv run fezfm collect                # what the schedule runs
+uv run fezfm collect                # collect the last 2 days
 uv run fezfm export                 # writes ../web/public/data
 ```
 
@@ -167,14 +165,6 @@ cd web
 npm install
 npm run dev                         # http://localhost:3036
 ```
-
-## Publish on GitHub Pages
-
-1. Push to `main` on GitHub. The repository must be public for free, unlimited Actions minutes.
-2. Under **Settings → Pages**, set **Source** to **GitHub Actions**.
-3. Under **Actions → Monitor**, choose **Run workflow**. The first run backfills 30 days, creates the `data-latest` release and deploys the site. It is served at the custom domain set under **Settings → Pages**, https://fezfm.feztool.com/, which is also the `--site-url` the workflow gives `fezfm export` for the Atom feed.
-
-After that the schedule runs every 30 minutes. GitHub pauses schedules in repositories with no activity for 60 days; the workflow re-enables itself on each run to prevent that.
 
 ## IRSC
 
