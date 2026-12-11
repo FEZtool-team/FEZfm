@@ -168,6 +168,8 @@ def test_rebuild_and_export(con, reports, tmp_path, monkeypatch):
     )
     assert db.update_event_cmts(con, [("irsc:213507", cmt)]) == 1
     out = tmp_path / "data"
+    (out / "waveforms").mkdir(parents=True)
+    (out / "waveforms" / "irsc_213507.png").write_bytes(b"\x89PNG\r\n\x1a\n")
     res = export.export(con, out, "https://example.org/")
     assert res["events_7d"] == 21
     assert res["beachballs"] == 1
@@ -177,6 +179,7 @@ def test_rebuild_and_export(con, reports, tmp_path, monkeypatch):
     assert minab["sig"] is True  # M4.3 in the Iran region
     assert minab["headline"].startswith("M4.3 earthquake, Nodej, Kerman")
     assert minab["country"] == "Iran"
+    assert minab["wf"] == "waveforms/irsc_213507.png"
     assert minab["cmt"] == {
         "name": "202610160000A",
         "source": "GCMT",

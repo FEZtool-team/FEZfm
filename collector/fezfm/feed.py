@@ -75,7 +75,7 @@ def item(ev: dict, waveforms: set[str] | None = None) -> dict:
             "url": ev.get("cmt_url") or beachball.GCMT_URL.format(name=ev["cmt_name"]),
         }
     if waveforms and ev["event_id"] in waveforms:
-        out["wf"] = f"waveforms/{ev['event_id'].replace(':', '_')}.svg"
+        out["wf"] = f"waveforms/{ev['event_id'].replace(':', '_')}.png"
     return out
 
 

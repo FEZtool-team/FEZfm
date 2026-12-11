@@ -39,7 +39,7 @@ def _with_country(e: dict) -> dict:
 
 def _waveform_ids(out_dir: Path) -> set[str]:
     """Event ids that have a trace plot under data/waveforms/ (written by `fezfm waveforms`)."""
-    return {p.stem.replace("_", ":", 1) for p in (out_dir / "waveforms").glob("*.svg")}
+    return {p.stem.replace("_", ":", 1) for p in (out_dir / "waveforms").glob("*.png")}
 
 
 def _items(events: list[dict], out_dir: Path) -> list[dict]:
