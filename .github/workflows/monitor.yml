@@ -1,11 +1,11 @@
 name: Monitor
 
-# Every 30 minutes: collect earthquake reports, update the database in the
+# Every 2 hours: collect earthquake reports, update the database in the
 # data-latest release, rebuild the site and publish it to GitHub Pages.
 # GitHub may start scheduled runs late, or skip some when it is busy.
 on:
   schedule:
-    - cron: "*/30 * * * *"
+    - cron: "0 */2 * * *"
   workflow_dispatch:
     inputs:
       days:
@@ -32,17 +32,6 @@ concurrency:
 env:
   RELEASE_TAG: data-latest
   GH_TOKEN: ${{ github.token }}
-  # Monitoring windows (README: "Monitoring windows"). Each run re-reads back to
-  # the last successful collection per source, so a skipped or failed run heals
-  # on the next one; FEZFM_MAX_GAP_DAYS caps that catch-up. Override any of them
-  # under Settings -> Secrets and variables -> Actions -> Variables.
-  FEZFM_LOOKBACK_HOURS: ${{ vars.FEZFM_LOOKBACK_HOURS || '48' }}
-  FEZFM_OVERLAP_HOURS: ${{ vars.FEZFM_OVERLAP_HOURS || '6' }}
-  FEZFM_MAX_GAP_DAYS: ${{ vars.FEZFM_MAX_GAP_DAYS || '30' }}
-  FEZFM_ISC_LOOKBACK_DAYS: ${{ vars.FEZFM_ISC_LOOKBACK_DAYS || '30' }}
-  FEZFM_REBUILD_DAYS: ${{ vars.FEZFM_REBUILD_DAYS || '30' }}
-  FEZFM_CMT_LOOKBACK_DAYS: ${{ vars.FEZFM_CMT_LOOKBACK_DAYS || '60' }}
-  FEZFM_CMT_ATTACH_DAYS: ${{ vars.FEZFM_CMT_ATTACH_DAYS || '120' }}
 
 jobs:
   build:
@@ -60,7 +49,7 @@ jobs:
         run: |
           gh release view "$RELEASE_TAG" >/dev/null 2>&1 || \
             gh release create "$RELEASE_TAG" --title "Latest data" --latest=false \
-              --notes "Rolling release. fezfm.duckdb is replaced every 30 minutes by the Monitor workflow."
+              --notes "Rolling release. fezfm.duckdb is replaced every 2 hours by the Monitor workflow."
 
       - name: Download the database
         run: |
@@ -170,3 +159,7 @@ jobs:
     steps:
       - id: deployment
         uses: actions/deploy-pages@v5
+        with:
+          # Pages' file sync can take longer than the action's 10-minute default
+          # on a site this size, so give it 20 minutes before aborting.
+          timeout: 1200000

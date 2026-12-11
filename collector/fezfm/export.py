@@ -15,7 +15,7 @@ from .model import IRAN_REGION, SOURCES, WORLD_MIN_MAG, utcnow
 
 WINDOWS = {"2h": timedelta(hours=2), "24h": timedelta(hours=24), "7d": timedelta(days=7), "30d": timedelta(days=30)}
 FEED_WINDOW = timedelta(days=7)
-SCHEDULE_MINUTES = 30
+SCHEDULE_MINUTES = 120
 
 EVENT_COLUMNS = [
     "event_id", "time_utc", "lat", "lon", "depth_km", "mag", "mag_type", "place", "preferred_source",
