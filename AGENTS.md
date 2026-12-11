@@ -7,6 +7,7 @@ FEZfm is the FEZtool fault and geohazard monitor. v1 is an earthquake feed plus 
 - `collector/`: Python package `fezfm` (uv, Python 3.12).
   - `countries.py`: country tag per event, from `web/public/layers/countries.geojson` (shapely).
   - `sources/{irsc,usgs,emsc}.py`: each exposes `fetch(client, start, end) -> list[Report]`.
+  - `config.py`: monitoring windows from `FEZFM_*` environment variables; each source resumes from its last success (capped by `FEZFM_MAX_GAP_DAYS`).
   - `db.py`: DuckDB schema (`raw_events`, `events`, `source_runs`) and bulk loaders. Use the JSON-load helpers, not `executemany`, which is about 100 times slower.
   - `dedupe.py`: merging rules and the significant and sequence flags.
   - `faults.py`: fault zone tagging; zone geometry is in `data/fault_zones.geojson`.

@@ -27,6 +27,17 @@ concurrency:
 env:
   RELEASE_TAG: data-latest
   GH_TOKEN: ${{ github.token }}
+  # Monitoring windows (README: "Monitoring windows"). Each run re-reads back to
+  # the last successful collection per source, so a skipped or failed run heals
+  # on the next one; FEZFM_MAX_GAP_DAYS caps that catch-up. Override any of them
+  # under Settings -> Secrets and variables -> Actions -> Variables.
+  FEZFM_LOOKBACK_HOURS: ${{ vars.FEZFM_LOOKBACK_HOURS || '48' }}
+  FEZFM_OVERLAP_HOURS: ${{ vars.FEZFM_OVERLAP_HOURS || '6' }}
+  FEZFM_MAX_GAP_DAYS: ${{ vars.FEZFM_MAX_GAP_DAYS || '30' }}
+  FEZFM_ISC_LOOKBACK_DAYS: ${{ vars.FEZFM_ISC_LOOKBACK_DAYS || '30' }}
+  FEZFM_REBUILD_DAYS: ${{ vars.FEZFM_REBUILD_DAYS || '30' }}
+  FEZFM_CMT_LOOKBACK_DAYS: ${{ vars.FEZFM_CMT_LOOKBACK_DAYS || '60' }}
+  FEZFM_CMT_ATTACH_DAYS: ${{ vars.FEZFM_CMT_ATTACH_DAYS || '120' }}
 
 jobs:
   build:

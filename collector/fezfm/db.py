@@ -283,3 +283,12 @@ def source_status(con: duckdb.DuckDBPyConnection) -> list[dict]:
         {"source": s, "last_attempt": la, "last_ok": lo, "ok": ok, "error": err}
         for s, la, lo, ok, err in rows
     ]
+
+
+def last_successes(con: duckdb.DuckDBPyConnection) -> dict[str, datetime]:
+    """Latest successful run per source, for resuming a delayed collection."""
+    rows = con.execute(
+        "SELECT source, max(finished_at) FROM source_runs WHERE ok GROUP BY source"
+    ).fetchall()
+    return {source: finished for source, finished in rows if finished is not None}
+

@@ -368,6 +368,92 @@ def test_fresh_snapshot_replaces_fetching_that_source(con, reports, tmp_path, mo
     assert sorted(calls) == ["emsc", "irsc", "usgs"]
 
 
+def _stub_run(monkeypatch, names, now):
+    """Replace the HTTP sources with fakes that record their fetch window."""
+    starts = {}
+
+    class Fake:
+        def __init__(self, name):
+            self.name = name
+
+        def fetch(self, client, start, end, minmag=0.0):
+            starts[self.name] = start
+            return []
+
+    class NoSolutions:
+        NAME = "none"
+
+        @staticmethod
+        def fetch(client, start, end, known=None):
+            return []
+
+    monkeypatch.setattr(pipeline, "SOURCE_MODULES", {n: Fake(n) for n in names})
+    monkeypatch.setattr(pipeline, "gcmt", NoSolutions)
+    monkeypatch.setattr(pipeline, "usgs_mt", NoSolutions)
+    monkeypatch.setattr(pipeline, "utcnow", lambda: now)
+    return starts
+
+
+def test_run_resumes_each_source_from_its_last_success(con, monkeypatch):
+    now = datetime(2026, 12, 11, 12)
+    starts = _stub_run(monkeypatch, ("usgs", "emsc", "isc"), now)
+    # USGS was down for 3 days, EMSC reported an hour ago, ISC 2 days ago.
+    db.log_run(con, "usgs", now - timedelta(days=3), now - timedelta(days=3), True, 1, 1, None)
+    db.log_run(con, "emsc", now - timedelta(hours=1), now - timedelta(hours=1), True, 1, 1, None)
+    db.log_run(con, "isc", now - timedelta(days=2), now - timedelta(days=2), True, 1, 1, None)
+
+    pipeline.run(con, ["usgs", "emsc", "isc"])
+
+    assert starts["usgs"] == now - timedelta(days=3, hours=6)  # last success minus overlap
+    assert starts["emsc"] == now - timedelta(days=2)  # normal lookback is wider than the gap
+    assert starts["isc"] == now - timedelta(days=30)  # the ISC window already covers a 2-day gap
+
+
+def test_run_uses_the_lookback_without_history(con, monkeypatch):
+    now = datetime(2026, 12, 11, 12)
+    starts = _stub_run(monkeypatch, ("usgs",), now)
+    pipeline.run(con, ["usgs"])
+    assert starts["usgs"] == now - timedelta(days=2)
+
+
+def test_run_caps_a_long_catch_up(con, monkeypatch):
+    now = datetime(2026, 12, 11, 12)
+    starts = _stub_run(monkeypatch, ("usgs",), now)
+    db.log_run(con, "usgs", now - timedelta(days=90), now - timedelta(days=90), True, 1, 1, None)
+    pipeline.run(con, ["usgs"])
+    assert starts["usgs"] == now - timedelta(days=30)  # FEZFM_MAX_GAP_DAYS default
+
+
+def test_monitoring_windows_come_from_the_environment(monkeypatch):
+    from fezfm import config
+
+    monkeypatch.setenv("FEZFM_LOOKBACK_HOURS", "12")
+    monkeypatch.setenv("FEZFM_MAX_GAP_DAYS", "7")
+    monkeypatch.setenv("FEZFM_OVERLAP_HOURS", "0")
+    settings = config.load()
+    assert settings.lookback == timedelta(hours=12)
+    assert settings.max_gap == timedelta(days=7)
+    assert settings.overlap == timedelta(0)
+
+
+def test_invalid_monitoring_windows_fall_back(monkeypatch):
+    from fezfm import config
+
+    monkeypatch.setenv("FEZFM_MAX_GAP_DAYS", "not-a-number")
+    monkeypatch.setenv("FEZFM_LOOKBACK_HOURS", "-5")
+    settings = config.load()
+    assert settings.max_gap == timedelta(days=30)
+    assert settings.lookback == timedelta(hours=48)
+
+
+def test_cap_never_shrinks_the_normal_window():
+    from fezfm import config
+
+    now = datetime(2026, 12, 11, 12)
+    settings = config.Settings(lookback=timedelta(days=2), max_gap=timedelta(days=1))
+    assert settings.resume_start(now, None, settings.lookback) == now - timedelta(days=2)
+
+
 def test_country_tagging():
     from fezfm import countries
 

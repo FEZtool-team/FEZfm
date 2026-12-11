@@ -10,7 +10,7 @@ from pathlib import Path
 import duckdb
 import httpx
 
-from . import db, dedupe
+from . import config, db, dedupe
 from .model import SOURCES, WORLD_MIN_MAG, Cmt, utcnow
 from .sources import emsc, gcmt, irsc, isc, make_client, usgs, usgs_mt
 
@@ -18,18 +18,6 @@ log = logging.getLogger("fezfm")
 
 SOURCE_MODULES = {"irsc": irsc, "usgs": usgs, "emsc": emsc, "isc": isc}
 
-# Each scheduled run re-reads this much history so late and revised reports
-# (agencies update magnitudes and locations for hours) are picked up.
-LOOKBACK = timedelta(days=2)
-# ISC bulletin entries trickle in over weeks, so its lookback is wider.
-ISC_LOOKBACK = timedelta(days=30)
-# Events are rebuilt over this window each run; older events are frozen.
-REBUILD_WINDOW = timedelta(days=30)
-# GCMT solutions appear over weeks (quick CMTs) to months (reviewed), so the
-# fetch window is wider still. CMT columns are re-attached to events over
-# CMT_ATTACH_WINDOW each run, so a late solution lands on a frozen event too.
-CMT_LOOKBACK = timedelta(days=60)
-CMT_ATTACH_WINDOW = timedelta(days=120)
 # A snapshot from another collector (the IRSC runner in Iran) counts as current
 # for this long. While it is current, its sources are not fetched again here.
 SNAPSHOT_FRESH = timedelta(hours=2)
@@ -176,14 +164,31 @@ def merge_snapshot(con: duckdb.DuckDBPyConnection, path: Path) -> dict:
     return {"latest_run": latest, "earliest": earliest}
 
 
+def _resume_start(now: datetime, last_ok: datetime | None, source: str, settings: config.Settings) -> datetime:
+    """Start of a source's re-read window, widened to cover a missed run."""
+    minimum = settings.isc_lookback if source == "isc" else settings.lookback
+    start = settings.resume_start(now, last_ok, minimum)
+    if last_ok is not None and now - last_ok > settings.max_gap:
+        log.warning(
+            "%s last succeeded at %s, beyond the %d-day cap; re-reading the last %d days only "
+            "(use the Backfill workflow for the rest)",
+            source,
+            last_ok,
+            settings.max_gap.days,
+            settings.max_gap.days,
+        )
+    return start
+
+
 def run(
     con: duckdb.DuckDBPyConnection,
     sources: list[str] | None = None,
     snapshot: Path | None = None,
 ) -> dict:
+    settings = config.load()
     now = utcnow()
     todo = list(sources or SOURCES)
-    rebuild_from = now - REBUILD_WINDOW
+    rebuild_from = now - settings.rebuild
     result: dict = {}
     if snapshot is not None:
         merged = merge_snapshot(con, snapshot)
@@ -196,16 +201,23 @@ def run(
         result["snapshot"] = {s: str(t) for s, t in merged["latest_run"].items()}
     result["sources"] = {}
     if todo:
-        # ISC entries arrive over weeks, so it is fetched over a wider window
-        # than the other sources (and only once).
-        first = [s for s in todo if s != "isc"]
-        if first:
-            result["sources"] = collect(con, now - LOOKBACK, now, first)
-        if "isc" in todo:
-            result["sources"].update(collect(con, now - ISC_LOOKBACK, now, ["isc"]))
-    result["cmt"] = collect_cmts(con, now - CMT_LOOKBACK, now)
+        # Each source resumes from its own last success, so a source that was
+        # unreachable (or a run GitHub skipped) is caught up without a manual
+        # backfill. ISC normally runs over a wider window than the others.
+        last_ok = db.last_successes(con)
+        starts = {name: _resume_start(now, last_ok.get(name), name, settings) for name in todo}
+        result["windows"] = {name: start.strftime("%Y-%m-%dT%H:%M:%S") for name, start in starts.items()}
+        client = make_client()
+        try:
+            for name in todo:
+                result["sources"].update(collect(con, starts[name], now, [name], client=client))
+        finally:
+            client.close()
+        # Rebuild far enough back that every re-fetched report becomes an event.
+        rebuild_from = min(rebuild_from, min(starts.values()) - settings.overlap)
+    result["cmt"] = collect_cmts(con, now - settings.cmt_lookback, now)
     result["events_rebuilt"] = rebuild_events(con, rebuild_from)
-    result["cmt_attached"] = attach_cmts(con, now - CMT_ATTACH_WINDOW)
+    result["cmt_attached"] = attach_cmts(con, now - settings.cmt_attach)
     return result
 
 
