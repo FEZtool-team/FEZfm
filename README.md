@@ -76,6 +76,8 @@ What the parameters do by scenario:
 - One source fails for days: only that source's window widens; the others stay at 2 days.
 - The pause is longer than `FEZFM_MAX_GAP_DAYS`: the run logs a warning, covers the cap, and the Backfill workflow fills the rest.
 
+**Manual catch-up.** Actions → **Monitor** → *Run workflow* → `days` = length of the gap (for example `60`). A non-empty value replaces the normal resume with `fezfm backfill --days N` over 7-day windows, then the site is published as usual. Leave it empty for an ordinary run. This is the way to force a window: `FEZFM_MAX_GAP_DAYS` only caps the automatic resume, so it cannot make a run re-read a period whose sources succeeded recently.
+
 ## Fault-zone profiles
 
 Every zone has a profile page (`/zones/VAN-TABRIZ/`) built from the stored catalogue. Each event inside a zone's buffer is projected onto the zone trace, so `x` is the distance in km from the first vertex of the trace. Each page shows:

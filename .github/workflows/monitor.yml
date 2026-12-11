@@ -7,6 +7,11 @@ on:
   schedule:
     - cron: "*/30 * * * *"
   workflow_dispatch:
+    inputs:
+      days:
+        description: "One-off catch-up: re-read this many days from every source (empty = normal run). Use the Backfill workflow for very long gaps."
+        required: false
+        default: ""
   push:
     branches: [main]
     paths:
@@ -61,10 +66,25 @@ jobs:
         run: |
           gh release download "$RELEASE_TAG" -p fezfm.duckdb -D collector || echo "No database yet, starting fresh."
 
+      # A manual run can ask for a one-off catch-up. It uses the same backfill
+      # path as the Backfill workflow (7-day windows, a failing source dropped
+      # after a few windows) instead of the normal resume window, so setting
+      # `days` really re-reads that far back even when every source succeeded
+      # recently. FEZFM_MAX_GAP_DAYS does not force a re-read; it only caps the
+      # automatic resume.
+      - name: Catch up (manual)
+        if: github.event_name == 'workflow_dispatch' && inputs.days != ''
+        working-directory: collector
+        timeout-minutes: 30
+        env:
+          DAYS: ${{ inputs.days }}
+        run: uv run fezfm backfill --days "$DAYS"
+
       # USGS, EMSC and ISC. IRSC is off because GitHub's runners cannot reach
       # it; EMSC relays the reports of regional agencies. IRSC events
       # collected earlier stay.
       - name: Collect
+        if: github.event_name != 'workflow_dispatch' || inputs.days == ''
         working-directory: collector
         timeout-minutes: 10
         run: |
