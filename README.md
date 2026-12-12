@@ -2,7 +2,7 @@
 [![Architecture diagram](https://gitdiagram.com/diagram-badge.svg)](https://gitdiagram.com/feztool-team/fezfm?utm_source=readme&utm_medium=badge)
 [![Architecture diagram of feztool-team/fezfm](https://gitdiagram.com/feztool-team/fezfm/diagram.png)](https://gitdiagram.com/feztool-team/fezfm?utm_source=readme&utm_medium=picture)
 
-# FEZfm
+#  FEZfm
 
 Fault and geohazard monitoring, part of [FEZtool](https://feztool.com/). Live at **[fezfm.feztool.com](https://fezfm.feztool.com/)**; overview at [feztool.com/fezfm](https://feztool.com/fezfm/).
 
